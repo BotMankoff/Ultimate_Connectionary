@@ -1477,19 +1477,22 @@
                         {/* Tutorial Modal for Gallery */}
                         {showTutorial && (
                             <div className="modal">
-                                <div className="modal-content bg-slate-800 rounded-xl p-6 max-w-md mx-4">
-                                    <h2 className="text-3xl font-bold text-white mb-4 text-center">Welcome to CONNECTIONARY!</h2>
-                                    <div className="space-y-3 text-slate-300 text-sm">
-                                        <div className="bg-blue-900 bg-opacity-30 p-3 rounded-lg">
-                                            <p className="text-base">🎯 <strong className="text-white">Your Goal:</strong></p>
-                                            <p>Arrange 9 words in a 3×3 grid where each corner quadrant forms a complete theme.</p>
+                                <div className="modal-content bg-slate-800 rounded-xl max-w-md mx-4 flex flex-col" style={{maxHeight: '85vh'}}>
+                                    <div className="p-6 pb-2">
+                                        <h2 className="text-2xl font-bold text-white mb-3 text-center">Welcome to CONNECTIONARY!</h2>
+                                    </div>
+                                    <div className="px-6 overflow-y-auto flex-1" style={{maxHeight: 'calc(85vh - 180px)'}}>
+                                        <div className="space-y-2.5 text-slate-300 text-sm">
+                                        <div className="bg-blue-900 bg-opacity-30 p-2.5 rounded-lg">
+                                            <p className="text-sm">🎯 <strong className="text-white">Your Goal:</strong></p>
+                                            <p className="text-sm">Arrange 9 words in a 3×3 grid where each corner quadrant forms a complete theme.</p>
                                         </div>
                                         
-                                        <div className="bg-slate-700 p-3 rounded-lg">
-                                            <p className="text-xs text-slate-400 mb-3">📐 HOW QUADRANTS OVERLAP</p>
+                                        <div className="bg-slate-700 p-2.5 rounded-lg">
+                                            <p className="text-xs text-slate-400 mb-2">📐 HOW QUADRANTS OVERLAP</p>
                                             
                                             {/* Mini Grid Visualization - matching actual game appearance */}
-                                            <div className="relative mx-auto mb-3" style={{width: '180px', height: '180px'}}>
+                                            <div className="relative mx-auto mb-2" style={{width: '165px', height: '165px'}}>
                                                 {/* Base 3x3 grid with white cells like the actual game */}
                                                 <div className="grid grid-cols-3 gap-1">
                                                     {[1,2,3,4,5,6,7,8,9].map((num) => (
@@ -1498,7 +1501,7 @@
                                                             className={`${num === 5 ? 'bg-yellow-500' : 'bg-white'} 
                                                                       rounded flex items-center justify-center border-2 
                                                                       ${num === 5 ? 'border-yellow-600' : 'border-slate-400'}`}
-                                                            style={{width: '58px', height: '58px'}}
+                                                            style={{width: '53px', height: '53px'}}
                                                         >
                                                             <span className={`${num === 5 ? 'text-black font-bold' : 'text-slate-600'} text-sm`}>
                                                                 {num === 5 ? 'ALL' : num}
@@ -1514,8 +1517,8 @@
                                                     style={{
                                                         top: '-2px',
                                                         left: '-2px',
-                                                        width: '121px',
-                                                        height: '121px',
+                                                        width: '110px',
+                                                        height: '110px',
                                                         border: '3px solid #3B82F6',
                                                         borderRadius: '12px',
                                                         opacity: 0.6
@@ -1528,8 +1531,8 @@
                                                     style={{
                                                         top: '-2px',
                                                         right: '-2px',
-                                                        width: '121px',
-                                                        height: '121px',
+                                                        width: '110px',
+                                                        height: '110px',
                                                         border: '3px solid #10B981',
                                                         borderRadius: '12px',
                                                         opacity: 0.6
@@ -1542,8 +1545,8 @@
                                                     style={{
                                                         bottom: '-2px',
                                                         left: '-2px',
-                                                        width: '121px',
-                                                        height: '121px',
+                                                        width: '110px',
+                                                        height: '110px',
                                                         border: '3px solid #8B5CF6',
                                                         borderRadius: '12px',
                                                         opacity: 0.6
@@ -1556,8 +1559,8 @@
                                                     style={{
                                                         bottom: '-2px',
                                                         right: '-2px',
-                                                        width: '121px',
-                                                        height: '121px',
+                                                        width: '110px',
+                                                        height: '110px',
                                                         border: '3px solid #F97316',
                                                         borderRadius: '12px',
                                                         opacity: 0.6
@@ -1589,29 +1592,30 @@
                                             </div>
                                         </div>
                                         
-                                        <div className="bg-yellow-900 bg-opacity-30 p-3 rounded-lg">
+                                        <div className="bg-yellow-900 bg-opacity-30 p-2.5 rounded-lg">
                                             <p>🔄 <strong className="text-yellow-400">The Unique Challenge:</strong></p>
                                             <p className="text-xs">Notice how the quadrants overlap! The golden center (5) belongs to ALL four themes. Edge positions (2,4,6,8) are shared between two quadrants.</p>
                                         </div>
                                         
-                                        <div className="bg-red-900 bg-opacity-30 p-3 rounded-lg">
+                                        <div className="bg-red-900 bg-opacity-30 p-2.5 rounded-lg">
                                             <p>⚠️ <strong className="text-red-400">Critical Rule:</strong></p>
                                             <p className="text-xs font-semibold">Finding the right 4 words for a theme is NOT enough! They must be in the exact positions where shared words work for ALL their overlapping themes. The same 4 correct words in wrong positions won't work!</p>
                                         </div>
                                         
-                                        <div className="bg-green-900 bg-opacity-30 p-3 rounded-lg">
+                                        <div className="bg-green-900 bg-opacity-30 p-2.5 rounded-lg">
                                             <p>💡 <strong className="text-green-400">Key Strategy:</strong></p>
                                             <p className="text-xs">Words often have multiple meanings! Shared words must work for all their overlapping themes.</p>
                                         </div>
                                         
-                                        <div className="border-t border-slate-600 pt-3 mt-3">
+                                        <div className="border-t border-slate-600 pt-2 mt-2">
                                             <p className="text-xs text-slate-400">🎮 Drag and drop words to swap positions</p>
                                             <p className="text-xs text-slate-400">🥊📚🎭 Theme icons appear when a quadrant is correctly solved</p>
                                         </div>
                                     </div>
+                                    </div>
                                     
-                                    <div className="mt-4">
-                                        <label className="flex items-center text-xs text-slate-400">
+                                    <div className="p-6 pt-3 pb-6 border-t border-slate-700 bg-slate-800 rounded-b-xl">
+                                        <label className="flex items-center text-xs text-slate-400 mb-3">
                                             <input 
                                                 type="checkbox" 
                                                 className="mr-2"
@@ -1623,16 +1627,16 @@
                                             />
                                             Don't show this again
                                         </label>
+                                        
+                                        <button 
+                                            onClick={() => {
+                                                setShowTutorial(false);
+                                            }} 
+                                            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-colors text-lg"
+                                        >
+                                            Let's Play!
+                                        </button>
                                     </div>
-                                    
-                                    <button 
-                                        onClick={() => {
-                                            setShowTutorial(false);
-                                        }} 
-                                        className="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-colors text-lg"
-                                    >
-                                        Let's Play!
-                                    </button>
                                 </div>
                             </div>
                         )}
@@ -1655,16 +1659,19 @@
                     {/* Tutorial Modal */}
                     {showTutorial && (
                         <div className="modal">
-                            <div className="modal-content bg-slate-800 rounded-xl p-6 max-w-md mx-4">
-                                <h2 className="text-2xl font-bold text-white mb-4">How to Play Connectionary</h2>
-                                <div className="space-y-3 text-slate-300 text-sm">
+                            <div className="modal-content bg-slate-800 rounded-xl max-w-md mx-4 flex flex-col" style={{maxHeight: '85vh'}}>
+                                <div className="p-6 pb-2">
+                                    <h2 className="text-2xl font-bold text-white mb-3">How to Play Connectionary</h2>
+                                </div>
+                                <div className="px-6 overflow-y-auto flex-1" style={{maxHeight: 'calc(85vh - 160px)'}}>
+                                    <div className="space-y-2.5 text-slate-300 text-sm">
                                     <p>🎯 <strong>Goal:</strong> Arrange 9 words so each corner quadrant shares a theme</p>
                                     
-                                    <div className="bg-slate-700 p-3 rounded-lg">
-                                        <p className="text-xs text-slate-400 mb-3">📐 HOW QUADRANTS OVERLAP</p>
+                                    <div className="bg-slate-700 p-2.5 rounded-lg">
+                                        <p className="text-xs text-slate-400 mb-2">📐 HOW QUADRANTS OVERLAP</p>
                                         
                                         {/* Mini Grid Visualization */}
-                                        <div className="relative mx-auto mb-3" style={{width: '150px', height: '150px'}}>
+                                        <div className="relative mx-auto mb-2" style={{width: '150px', height: '150px'}}>
                                             <div className="grid grid-cols-3 gap-1">
                                                 {[1,2,3,4,5,6,7,8,9].map((num) => (
                                                     <div 
@@ -1696,12 +1703,15 @@
                                     <p>💡 <strong>Tip:</strong> Words often have multiple meanings</p>
                                     <p>🥊📚🎭 <strong>Success:</strong> Theme icons appear when correct</p>
                                 </div>
-                                <button 
-                                    onClick={() => setShowTutorial(false)} 
-                                    className="w-full mt-6 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition-colors"
-                                >
-                                    Got it! Let's Play
-                                </button>
+                                </div>
+                                <div className="p-6 pt-3 pb-6 border-t border-slate-700 bg-slate-800 rounded-b-xl">
+                                    <button 
+                                        onClick={() => setShowTutorial(false)} 
+                                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-lg transition-colors"
+                                    >
+                                        Got it! Let's Play
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     )}
