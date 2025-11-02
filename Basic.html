@@ -1,0 +1,2111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>CONNECTIONARY</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @keyframes slideIn {
+            from { transform: translateY(-20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        @keyframes confetti {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .dragging {
+            opacity: 0.5;
+            cursor: grabbing;
+            animation: pulse 0.5s infinite;
+        }
+        .drag-over {
+            background: rgba(59, 130, 246, 0.2) !important;
+            border-color: rgb(59, 130, 246) !important;
+            transform: scale(1.08);
+            transition: all 0.2s;
+        }
+        .locked-cell {
+            background: linear-gradient(135deg, #fbbf24, #f59e0b) !important;
+            cursor: not-allowed !important;
+            position: relative;
+            box-shadow: 0 0 20px rgba(251, 191, 36, 0.3);
+        }
+        .word-item {
+            cursor: grab;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: none;
+            transition: transform 0.2s;
+        }
+        .word-item:hover {
+            transform: scale(1.05);
+        }
+        .word-item:active {
+            cursor: grabbing;
+        }
+        .theme-complete {
+            animation: slideIn 0.5s ease-out;
+        }
+        .confetti-piece {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            animation: confetti 3s ease-out forwards;
+            pointer-events: none;
+            z-index: 1000;
+        }
+        .modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            animation: fadeIn 0.3s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .modal-content {
+            animation: slideIn 0.3s ease-out;
+        }
+        .progress-bar {
+            transition: width 0.5s ease-out;
+        }
+        .star {
+            color: #fbbf24;
+            filter: drop-shadow(0 0 2px rgba(251, 191, 36, 0.5));
+        }
+        .quadrant-icon {
+            position: absolute;
+            font-size: 48px;
+            z-index: 50;
+            opacity: 0;
+            transform: scale(0);
+            transition: all 0.3s ease-out;
+            filter: drop-shadow(0 0 8px rgba(0, 0, 0, 0.5));
+            pointer-events: none;
+        }
+        .quadrant-icon.active {
+            opacity: 1;
+            transform: scale(1);
+            animation: iconPop 0.5s ease-out;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+        .quadrant-icon.active:hover {
+            transform: scale(1.1);
+        }
+        @keyframes iconPop {
+            0% { transform: scale(0) rotate(0deg); opacity: 0; }
+            50% { transform: scale(1.2) rotate(10deg); }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        
+        /* Quadrant highlighting styles */
+        @keyframes glowPulse {
+            0%, 100% { 
+                box-shadow: 0 0 20px rgba(251, 191, 36, 0.6),
+                           inset 0 0 20px rgba(251, 191, 36, 0.1);
+            }
+            50% { 
+                box-shadow: 0 0 30px rgba(251, 191, 36, 0.8),
+                           inset 0 0 30px rgba(251, 191, 36, 0.2);
+            }
+        }
+        
+        .highlighted-quadrant {
+            background: rgba(251, 191, 36, 0.15) !important;
+            animation: glowPulse 2s ease-in-out infinite;
+            position: relative;
+            z-index: 10;
+        }
+        
+        /* Border highlighting for quadrant edges */
+        .quadrant-top-left.highlighted-quadrant {
+            border-top-color: #f59e0b !important;
+            border-left-color: #f59e0b !important;
+            border-width: 4px;
+        }
+        
+        .quadrant-top-right.highlighted-quadrant {
+            border-top-color: #f59e0b !important;
+            border-right-color: #f59e0b !important;
+            border-width: 4px;
+        }
+        
+        .quadrant-bottom-left.highlighted-quadrant {
+            border-bottom-color: #f59e0b !important;
+            border-left-color: #f59e0b !important;
+            border-width: 4px;
+        }
+        
+        .quadrant-bottom-right.highlighted-quadrant {
+            border-bottom-color: #f59e0b !important;
+            border-right-color: #f59e0b !important;
+            border-width: 4px;
+        }
+        
+        /* Celebration highlighting - green overlay for solved puzzle */
+        .celebration-highlight {
+            background: rgba(34, 197, 94, 0.2) !important;
+            animation: celebrationGlow 1.5s ease-in-out infinite;
+            position: relative;
+            z-index: 10;
+        }
+        
+        @keyframes celebrationGlow {
+            0%, 100% { 
+                box-shadow: 0 0 20px rgba(34, 197, 94, 0.6), inset 0 0 20px rgba(34, 197, 94, 0.1);
+            }
+            50% { 
+                box-shadow: 0 0 30px rgba(34, 197, 94, 0.8), inset 0 0 30px rgba(34, 197, 94, 0.2);
+            }
+        }
+        
+        .celebration-top-left.celebration-highlight {
+            border-top-color: #22c55e !important;
+            border-left-color: #22c55e !important;
+            border-width: 4px;
+        }
+        
+        .celebration-top-right.celebration-highlight {
+            border-top-color: #22c55e !important;
+            border-right-color: #22c55e !important;
+            border-width: 4px;
+        }
+        
+        .celebration-bottom-left.celebration-highlight {
+            border-bottom-color: #22c55e !important;
+            border-left-color: #22c55e !important;
+            border-width: 4px;
+        }
+        
+        .celebration-bottom-right.celebration-highlight {
+            border-bottom-color: #22c55e !important;
+            border-right-color: #22c55e !important;
+            border-width: 4px;
+        }
+    </style>
+</head>
+<body class="bg-slate-900">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback, useRef } = React;
+
+        // All puzzles including original and new ones
+        const PUZZLES = [
+            {
+                id: 1,
+                title: "Squared Circle",
+                description: "Actions, items, and communication",
+                centerWord: "RING",
+                solutions: [
+                    [["HOOK", "TITLE", "AWARD"],["TELEGRAPH", "RING", "WATCH"],["CALL", "WIRE", "TAPE"]],
+                    [["CALL", "TELEGRAPH", "HOOK"],["WIRE", "RING", "TITLE"],["TAPE", "WATCH", "AWARD"]],
+                    [["AWARD", "WATCH", "TAPE"],["TITLE", "RING", "WIRE"],["HOOK", "TELEGRAPH", "CALL"]],
+                    [["TAPE", "WIRE", "CALL"],["WATCH", "RING", "TELEGRAPH"],["AWARD", "TITLE", "HOOK"]],
+                    [["AWARD", "TITLE", "HOOK"],["WATCH", "RING", "TELEGRAPH"],["TAPE", "WIRE", "CALL"]],
+                    [["TAPE", "WATCH", "AWARD"],["WIRE", "RING", "TITLE"],["CALL", "TELEGRAPH", "HOOK"]],
+                    [["CALL", "WIRE", "TAPE"],["TELEGRAPH", "RING", "WATCH"],["HOOK", "TITLE", "AWARD"]],
+                    [["HOOK", "TELEGRAPH", "CALL"],["TITLE", "RING", "WIRE"],["AWARD", "WATCH", "TAPE"]]
+                ],
+                allWords: ["HOOK", "TITLE", "AWARD", "TELEGRAPH", "WATCH", "CALL", "WIRE", "TAPE"],
+                quadrantClues: [
+                    { clue: "BOXING TERMS", words: ["HOOK", "TITLE", "TELEGRAPH", "RING"], color: "blue", icon: "🥊" },
+                    { clue: "ITEMS THAT CAN BE 'GIVEN'", words: ["TITLE", "AWARD", "WATCH", "RING"], color: "green", icon: "🎁" },
+                    { clue: "VERBS OF COMMUNICATION", words: ["TELEGRAPH", "CALL", "WIRE", "RING"], color: "purple", icon: "💬" },
+                    { clue: "THINGS THAT ENCIRCLE", words: ["WATCH", "TAPE", "WIRE", "RING"], color: "orange", icon: "⭕" }
+                ],
+                explanations: {
+                    "HOOK": "A type of punch in boxing.",
+                    "TITLE": "A boxing championship / An honor.",
+                    "AWARD": "Something given for achievement.",
+                    "TELEGRAPH": "To signal a punch / A method of communication.",
+                    "RING": "Boxing arena / A gift / To call someone / An encircling band.",
+                    "WATCH": "A gift item / Encircles the wrist.",
+                    "CALL": "To communicate by phone.",
+                    "WIRE": "To send a message or money / Forms loops and circles.",
+                    "TAPE": "Used to wrap or encircle things."
+                },
+                hints: []
+            },
+            {
+                id: 2,
+                title: "Leaf Through This",
+                description: "Objects, data, and furniture",
+                centerWord: "TABLE",
+                solutions: [
+                    [["SPINE", "LEAF", "CHAIR"],["INDEX", "TABLE", "COUNTER"],["COMPASS", "GRAPH", "DIAGRAM"]],
+                    [["COMPASS", "INDEX", "SPINE"],["GRAPH", "TABLE", "LEAF"],["DIAGRAM", "COUNTER", "CHAIR"]],
+                    [["CHAIR", "COUNTER", "DIAGRAM"],["LEAF", "TABLE", "GRAPH"],["SPINE", "INDEX", "COMPASS"]],
+                    [["DIAGRAM", "GRAPH", "COMPASS"],["COUNTER", "TABLE", "INDEX"],["CHAIR", "LEAF", "SPINE"]],
+                    [["CHAIR", "LEAF", "SPINE"],["COUNTER", "TABLE", "INDEX"],["DIAGRAM", "GRAPH", "COMPASS"]],
+                    [["DIAGRAM", "COUNTER", "CHAIR"],["GRAPH", "TABLE", "LEAF"],["COMPASS", "INDEX", "SPINE"]],
+                    [["SPINE", "INDEX", "COMPASS"],["LEAF", "TABLE", "GRAPH"],["CHAIR", "COUNTER", "DIAGRAM"]],
+                    [["COMPASS", "GRAPH", "DIAGRAM"],["INDEX", "TABLE", "COUNTER"],["SPINE", "LEAF", "CHAIR"]]
+                ],
+                allWords: ["SPINE", "LEAF", "CHAIR", "INDEX", "COUNTER", "COMPASS", "GRAPH", "DIAGRAM"],
+                quadrantClues: [
+                    { clue: "PARTS OF A BOOK", words: ["SPINE","LEAF","INDEX","TABLE"], color: "blue", icon: "📚" },
+                    { clue: "ITEMS OF FURNITURE", words: ["LEAF","CHAIR","TABLE","COUNTER"], color: "green", icon: "🛋️" },
+                    { clue: "FEATURES OF A MAP", words: ["INDEX","TABLE","COMPASS","GRAPH"], color: "purple", icon: "🧭" },
+                    { clue: "ELEMENTS OF A DATA REPORT", words: ["TABLE","COUNTER","GRAPH","DIAGRAM"], color: "orange", icon: "📊" }
+                ],
+                explanations: {
+                    "SPINE": "A part of a book.",
+                    "LEAF": "A page in a book / A section of a dining table.",
+                    "CHAIR": "An item of furniture.",
+                    "INDEX": "A section of a book / A feature on a map.",
+                    "TABLE": "Table of contents / An item of furniture / A chart on a map / A data-set in a report.",
+                    "COUNTER": "A piece of furniture / An element in a data report.",
+                    "COMPASS": "A feature on a map.",
+                    "GRAPH": "A feature on a map / An element in a data report.",
+                    "DIAGRAM": "An element in a data report."
+                },
+                hints: []
+            },
+            {
+                id: 3,
+                title: "The Punchline",
+                description: "Fighting, comedy, drinks, and tools",
+                centerWord: "PUNCH",
+                solutions: [
+                    [["UPPERCUT", "RIPOSTE", "SKIT"],["SMASH", "PUNCH", "BIT"],["NEGRONI", "SCREWDRIVER", "AWL"]],
+                    [["SKIT", "BIT", "AWL"],["RIPOSTE", "PUNCH", "SCREWDRIVER"],["UPPERCUT", "SMASH", "NEGRONI"]],
+                    [["AWL", "SCREWDRIVER", "NEGRONI"],["BIT", "PUNCH", "SMASH"],["SKIT", "RIPOSTE", "UPPERCUT"]],
+                    [["NEGRONI", "SMASH", "UPPERCUT"],["SCREWDRIVER", "PUNCH", "RIPOSTE"],["AWL", "BIT", "SKIT"]],
+                    [["SKIT", "RIPOSTE", "UPPERCUT"],["BIT", "PUNCH", "SMASH"],["AWL", "SCREWDRIVER", "NEGRONI"]],
+                    [["AWL", "BIT", "SKIT"],["SCREWDRIVER", "PUNCH", "RIPOSTE"],["NEGRONI", "SMASH", "UPPERCUT"]],
+                    [["NEGRONI", "SCREWDRIVER", "AWL"],["SMASH", "PUNCH", "BIT"],["UPPERCUT", "RIPOSTE", "SKIT"]],
+                    [["UPPERCUT", "SMASH", "NEGRONI"],["RIPOSTE", "PUNCH", "SCREWDRIVER"],["SKIT", "BIT", "AWL"]]
+                ],
+                allWords: ["UPPERCUT", "RIPOSTE", "SKIT", "SMASH", "BIT", "NEGRONI", "SCREWDRIVER", "AWL"],
+                quadrantClues: [
+                    { clue: "FIGHTING TERMS", words: ["UPPERCUT", "RIPOSTE", "SMASH", "PUNCH"], color: "blue", icon: "🤺" },
+                    { clue: "COMEDY TERMS", words: ["RIPOSTE", "SKIT", "PUNCH", "BIT"], color: "green", icon: "😂" },
+                    { clue: "COCKTAILS", words: ["SMASH", "PUNCH", "NEGRONI", "SCREWDRIVER"], color: "purple", icon: "🍸" },
+                    { clue: "HAND TOOLS", words: ["PUNCH", "BIT", "SCREWDRIVER", "AWL"], color: "orange", icon: "🛠️" }
+                ],
+                explanations: {
+                    "UPPERCUT": "An upward boxing punch.",
+                    "RIPOSTE": "A quick counter-attack in fencing or boxing / A witty comeback.",
+                    "SKIT": "A short comedy sketch.",
+                    "SMASH": "A powerful hit in boxing / A cocktail with fruit and spirits.",
+                    "PUNCH": "A boxing strike / A comedy punchline / A fruity party drink / A tool for making holes.",
+                    "BIT": "A comedy routine / A drill attachment tool.",
+                    "NEGRONI": "An Italian cocktail with gin, vermouth, and Campari.",
+                    "SCREWDRIVER": "A vodka and orange juice cocktail / A tool for driving screws.",
+                    "AWL": "A pointed tool for making holes in leather or wood."
+                },
+                hints: []
+            },
+            {
+                id: 4,
+                title: "Storm Warning",
+                description: "Motion, machinery, fabric, and weather",
+                centerWord: "BOLT",
+                solutions: [
+                    [["AXLE", "SPRING", "DASH"],["PIN", "BOLT", "SURGE"],["SEAM", "SHEET", "HAIL"]],
+                    [["SEAM", "PIN", "AXLE"],["SHEET", "BOLT", "SPRING"],["HAIL", "SURGE", "DASH"]],
+                    [["HAIL", "SHEET", "SEAM"],["SURGE", "BOLT", "PIN"],["DASH", "SPRING", "AXLE"]],
+                    [["DASH", "SURGE", "HAIL"],["SPRING", "BOLT", "SHEET"],["AXLE", "PIN", "SEAM"]],
+                    [["DASH", "SPRING", "AXLE"],["SURGE", "BOLT", "PIN"],["HAIL", "SHEET", "SEAM"]],
+                    [["HAIL", "SURGE", "DASH"],["SHEET", "BOLT", "SPRING"],["SEAM", "PIN", "AXLE"]],
+                    [["AXLE", "PIN", "SEAM"],["SPRING", "BOLT", "SHEET"],["DASH", "SURGE", "HAIL"]],
+                    [["SEAM", "SHEET", "HAIL"],["PIN", "BOLT", "SURGE"],["AXLE", "SPRING", "DASH"]]
+                ],
+                allWords: ["AXLE","SPRING","DASH","PIN","SURGE","SEAM","SHEET","HAIL"],
+                quadrantClues: [
+                    { clue: "MECHANICAL COMPONENTS", words: ["AXLE","SPRING","PIN","BOLT"], color: "blue", icon: "🔩" },
+                    { clue: "VERBS OF SUDDEN MOVEMENT", words: ["SPRING","DASH","BOLT","SURGE"], color: "green", icon: "🏃" },
+                    { clue: "SEWING & FABRIC TERMS", words: ["PIN","BOLT","SEAM","SHEET"], color: "purple", icon: "🧵" },
+                    { clue: "WEATHER & STORM TERMS", words: ["BOLT","SURGE","SHEET","HAIL"], color: "orange", icon: "⛈️" }
+                ],
+                explanations: {
+                    "AXLE": "A mechanical component.",
+                    "SPRING": "A mechanical component / To move suddenly.",
+                    "DASH": "To move suddenly.",
+                    "PIN": "A mechanical component / A sewing item.",
+                    "BOLT": "A mechanical fastener / To move suddenly / A roll of fabric / A bolt of lightning.",
+                    "SURGE": "To move suddenly / A storm surge in weather.",
+                    "SEAM": "A term in sewing.",
+                    "SHEET": "A sheet of fabric / A sheet of ice/rain.",
+                    "HAIL": "A type of weather."
+                },
+                hints: []
+            },
+            {
+                id: 5,
+                title: "Measure for Measure",
+                description: "Music, mountains, measuring, and mise en place",
+                centerWord: "SCALE",
+                solutions: [
+                    [["OCTAVE", "PITCH", "BELAY"],["METER", "SCALE", "SCRAMBLE"],["CALIPER", "TARE", "DICE"]],
+                    [["CALIPER", "METER", "OCTAVE"],["TARE", "SCALE", "PITCH"],["DICE", "SCRAMBLE", "BELAY"]],
+                    [["DICE", "TARE", "CALIPER"],["SCRAMBLE", "SCALE", "METER"],["BELAY", "PITCH", "OCTAVE"]],
+                    [["BELAY", "SCRAMBLE", "DICE"],["PITCH", "SCALE", "TARE"],["OCTAVE", "METER", "CALIPER"]],
+                    [["BELAY", "PITCH", "OCTAVE"],["SCRAMBLE", "SCALE", "METER"],["DICE", "TARE", "CALIPER"]],
+                    [["DICE", "SCRAMBLE", "BELAY"],["TARE", "SCALE", "PITCH"],["CALIPER", "METER", "OCTAVE"]],
+                    [["OCTAVE", "METER", "CALIPER"],["PITCH", "SCALE", "TARE"],["BELAY", "SCRAMBLE", "DICE"]],
+                    [["CALIPER", "TARE", "DICE"],["METER", "SCALE", "SCRAMBLE"],["OCTAVE", "PITCH", "BELAY"]]
+                ],
+                allWords: ["OCTAVE","PITCH","BELAY","METER","SCRAMBLE","CALIPER","TARE","DICE"],
+                quadrantClues: [
+                    { clue: "MUSIC TERMS", words: ["OCTAVE","PITCH","METER","SCALE"], color: "blue", icon: "🎼" },
+                    { clue: "CLIMBING & MOUNTAINEERING TERMS", words: ["PITCH","BELAY","SCALE","SCRAMBLE"], color: "green", icon: "🧗" },
+                    { clue: "MEASURING INSTRUMENTS & FUNCTIONS", words: ["METER","SCALE","CALIPER","TARE"], color: "purple", icon: "📏" },
+                    { clue: "KITCHEN PREP & COOKING VERBS", words: ["SCALE","SCRAMBLE","TARE","DICE"], color: "orange", icon: "🍳" }
+                ],
+                explanations: {
+                    "OCTAVE": "A series of 8 notes in music.",
+                    "PITCH": "A musical tone / A steep section in climbing.",
+                    "BELAY": "To secure a rope while climbing.",
+                    "METER": "Musical rhythm / A measuring device.",
+                    "SCALE": "Musical notes in order / To climb / A weighing device / To remove fish scales.",
+                    "SCRAMBLE": "A type of easy climb / To mix eggs while cooking.",
+                    "CALIPER": "A precision measuring instrument.",
+                    "TARE": "To zero out a scale / Weight of an empty container.",
+                    "DICE": "To cut food into small cubes."
+                },
+                hints: []
+            },
+            {
+                id: 6,
+                title: "Under Fire",
+                description: "Thermodynamics, kitchen, law, and sport",
+                centerWord: "HEAT",
+                solutions: [
+                    [["THERMAL", "BOIL", "SEAR"],["HOT", "HEAT", "SEASON"],["WARRANT", "BOOK", "LAP"]],
+                    [["WARRANT", "HOT", "THERMAL"],["BOOK", "HEAT", "BOIL"],["LAP", "SEASON", "SEAR"]],
+                    [["SEAR", "SEASON", "LAP"],["BOIL", "HEAT", "BOOK"],["THERMAL", "HOT", "WARRANT"]],
+                    [["LAP", "BOOK", "WARRANT"],["SEASON", "HEAT", "HOT"],["SEAR", "BOIL", "THERMAL"]],
+                    [["SEAR", "BOIL", "THERMAL"],["SEASON", "HEAT", "HOT"],["LAP", "BOOK", "WARRANT"]],
+                    [["LAP", "SEASON", "SEAR"],["BOOK", "HEAT", "BOIL"],["WARRANT", "HOT", "THERMAL"]],
+                    [["THERMAL", "HOT", "WARRANT"],["BOIL", "HEAT", "BOOK"],["SEAR", "SEASON", "LAP"]],
+                    [["WARRANT", "BOOK", "LAP"],["HOT", "HEAT", "SEASON"],["THERMAL", "BOIL", "SEAR"]]
+                ],
+                allWords: ["THERMAL","BOIL","SEAR","HOT","SEASON","WARRANT","BOOK","LAP"],
+                quadrantClues: [
+                    { clue: "THERMODYNAMICS & PHYSICS TERMS", words: ["THERMAL","BOIL","HOT","HEAT"], color: "blue", icon: "🔥" },
+                    { clue: "COOKING & FOOD-PREP VERBS", words: ["BOIL","SEAR","HEAT","SEASON"], color: "orange", icon: "🍳" },
+                    { clue: "LAW ENFORCEMENT & JUSTICE TERMS", words: ["HOT","HEAT","WARRANT","BOOK"], color: "purple", icon: "🚔" },
+                    { clue: "SPORTS & COMPETITION TERMS", words: ["HEAT","SEASON","BOOK","LAP"], color: "green", icon: "🏁" }
+                ],
+                explanations: {
+                    "THERMAL": "Relating to heat.",
+                    "BOIL": "A liquid's change of state / A method of cooking.",
+                    "SEAR": "A cooking technique using high heat.",
+                    "HOT": "High in temperature / Slang for stolen goods.",
+                    "HEAT": "A form of energy / To warm up food / Slang for police / A qualifying race.",
+                    "SEASON": "To add flavor to food / A period of play for a sport.",
+                    "WARRANT": "A legal document for an arrest.",
+                    "BOOK": "To charge with a crime / To penalize in a game, like soccer or rugby.",
+                    "LAP": "A circuit in a race."
+                },
+                hints: []
+            },
+            {
+                id: 7,
+                title: "Break a Leg",
+                description: "Theater, medicine, fishing, and metalwork",
+                centerWord: "CAST",
+                solutions: [
+                    [["CURTAIN", "DRESSING", "SUTURE"],["LINE", "CAST", "BRACE"],["REEL", "LEAD", "ANVIL"]],
+                    [["REEL", "LINE", "CURTAIN"],["LEAD", "CAST", "DRESSING"],["ANVIL", "BRACE", "SUTURE"]],
+                    [["SUTURE", "BRACE", "ANVIL"],["DRESSING", "CAST", "LEAD"],["CURTAIN", "LINE", "REEL"]],
+                    [["ANVIL", "LEAD", "REEL"],["BRACE", "CAST", "LINE"],["SUTURE", "DRESSING", "CURTAIN"]],
+                    [["SUTURE", "DRESSING", "CURTAIN"],["BRACE", "CAST", "LINE"],["ANVIL", "LEAD", "REEL"]],
+                    [["ANVIL", "BRACE", "SUTURE"],["LEAD", "CAST", "DRESSING"],["REEL", "LINE", "CURTAIN"]],
+                    [["CURTAIN", "LINE", "REEL"],["DRESSING", "CAST", "LEAD"],["SUTURE", "BRACE", "ANVIL"]],
+                    [["REEL", "LEAD", "ANVIL"],["LINE", "CAST", "BRACE"],["CURTAIN", "DRESSING", "SUTURE"]]
+                ],
+                allWords: ["CURTAIN","DRESSING","SUTURE","LINE","BRACE","REEL","LEAD","ANVIL"],
+                quadrantClues: [
+                    { clue: "THEATER & PERFORMANCE TERMS", words: ["CURTAIN","DRESSING","LINE","CAST"], color: "blue", icon: "🎭" },
+                    { clue: "MEDICAL EQUIPMENT & TREATMENTS", words: ["DRESSING","SUTURE","CAST","BRACE"], color: "green", icon: "🏥" },
+                    { clue: "FISHING EQUIPMENT & TECHNIQUES", words: ["LINE","CAST","REEL","LEAD"], color: "purple", icon: "🎣" },
+                    { clue: "METALWORKING & FOUNDRY TERMS", words: ["CAST","BRACE","LEAD","ANVIL"], color: "orange", icon: "⚒️" }
+                ],
+                explanations: {
+                    "CURTAIN": "A theater screen.",
+                    "DRESSING": "Theater dressing room / A medical wound cover.",
+                    "SUTURE": "Medical stitches.",
+                    "LINE": "A line of dialogue / A fishing line.",
+                    "CAST": "The cast of a play / A plaster cast / To cast a line / To cast metal.",
+                    "BRACE": "A medical brace / A structural metal brace.",
+                    "REEL": "A fishing reel.",
+                    "LEAD": "A lead fishing sinker / The metal, lead.",
+                    "ANVIL": "A metalworking tool."
+                },
+                hints: []
+            },
+            {
+                id: 8,
+                title: "Mind the Gap",
+                description: "Mind, money, neurons, and signals",
+                centerWord: "IMPULSE",
+                solutions: [
+                    [["ANXIETY", "WITHDRAWAL", "RECEIPT"],["INHIBITION", "IMPULSE", "CHARGE"],["AXON", "POTENTIAL", "RESISTOR"]],
+                    [["AXON", "INHIBITION", "ANXIETY"],["POTENTIAL", "IMPULSE", "WITHDRAWAL"],["RESISTOR", "CHARGE", "RECEIPT"]],
+                    [["RECEIPT", "CHARGE", "RESISTOR"],["WITHDRAWAL", "IMPULSE", "POTENTIAL"],["ANXIETY", "INHIBITION", "AXON"]],
+                    [["RESISTOR", "POTENTIAL", "AXON"],["CHARGE", "IMPULSE", "INHIBITION"],["RECEIPT", "WITHDRAWAL", "ANXIETY"]],
+                    [["RECEIPT", "WITHDRAWAL", "ANXIETY"],["CHARGE", "IMPULSE", "INHIBITION"],["RESISTOR", "POTENTIAL", "AXON"]],
+                    [["RESISTOR", "CHARGE", "RECEIPT"],["POTENTIAL", "IMPULSE", "WITHDRAWAL"],["AXON", "INHIBITION", "ANXIETY"]],
+                    [["ANXIETY", "INHIBITION", "AXON"],["WITHDRAWAL", "IMPULSE", "POTENTIAL"],["RECEIPT", "CHARGE", "RESISTOR"]],
+                    [["AXON", "POTENTIAL", "RESISTOR"],["INHIBITION", "IMPULSE", "CHARGE"],["ANXIETY", "WITHDRAWAL", "RECEIPT"]]
+                ],
+                allWords: ["ANXIETY","WITHDRAWAL","RECEIPT","INHIBITION","CHARGE","AXON","POTENTIAL","RESISTOR"],
+                quadrantClues: [
+                    { clue: "PSYCHIATRY & CLINICAL PSYCHOLOGY", words: ["ANXIETY","WITHDRAWAL","INHIBITION","IMPULSE"], color: "blue", icon: "🧠" },
+                    { clue: "PAYMENTS & CONSUMER PURCHASES", words: ["WITHDRAWAL","RECEIPT","IMPULSE","CHARGE"], color: "green", icon: "💳" },
+                    { clue: "NEUROSCIENCE & NEUROPHYSIOLOGY", words: ["INHIBITION","IMPULSE","AXON","POTENTIAL"], color: "purple", icon: "🧬" },
+                    { clue: "ELECTRICITY & CIRCUITS", words: ["IMPULSE","CHARGE","POTENTIAL","RESISTOR"], color: "orange", icon: "⚡" }
+                ],
+                explanations: {
+                    "ANXIETY": "A condition studied in clinical psychology.",
+                    "WITHDRAWAL": "A psychological symptom / Taking money from an account.",
+                    "RECEIPT": "Proof of a consumer purchase.",
+                    "INHIBITION": "Behavioral restraint or shyness in psychology / Suppression of nerve signals in neuroscience.",
+                    "IMPULSE": "A psychological urge / An impulse purchase / A nerve signal / An electrical signal.",
+                    "CHARGE": "To charge for a purchase / An electrical charge.",
+                    "AXON": "The part of a neuron that carries impulses.",
+                    "POTENTIAL": "An action potential in neuroscience / Electrical potential (voltage).",
+                    "RESISTOR": "A component in an electrical circuit."
+                },
+                hints: []
+            },
+            {
+                id: 9,
+                title: "The Gambit",
+                description: "Games, art, finance, and journalism",
+                centerWord: "PIECE",
+                solutions: [
+                    [["PAWN", "MINIATURE", "STATUE"],["CHECKER", "PIECE", "LOT"],["SCOOP", "STOCK", "SHARE"]],
+                    [["SCOOP", "CHECKER", "PAWN"],["STOCK", "PIECE", "MINIATURE"],["SHARE", "LOT", "STATUE"]],
+                    [["STATUE", "LOT", "SHARE"],["MINIATURE", "PIECE", "STOCK"],["PAWN", "CHECKER", "SCOOP"]],
+                    [["SHARE", "STOCK", "SCOOP"],["LOT", "PIECE", "CHECKER"],["STATUE", "MINIATURE", "PAWN"]],
+                    [["STATUE", "MINIATURE", "PAWN"],["LOT", "PIECE", "CHECKER"],["SHARE", "STOCK", "SCOOP"]],
+                    [["SHARE", "LOT", "STATUE"],["STOCK", "PIECE", "MINIATURE"],["SCOOP", "CHECKER", "PAWN"]],
+                    [["PAWN", "CHECKER", "SCOOP"],["MINIATURE", "PIECE", "STOCK"],["STATUE", "LOT", "SHARE"]],
+                    [["SCOOP", "STOCK", "SHARE"],["CHECKER", "PIECE", "LOT"],["PAWN", "MINIATURE", "STATUE"]]
+                ],
+                allWords: ["PAWN", "MINIATURE", "STATUE", "CHECKER", "LOT", "SCOOP", "STOCK", "SHARE"],
+                quadrantClues: [
+                    { clue: "BOARD GAME COMPONENTS", words: ["PAWN","MINIATURE","CHECKER","PIECE"], color: "blue", icon: "🎲" },
+                    { clue: "TERMS FOR ARTWORK", words: ["MINIATURE","STATUE","PIECE","LOT"], color: "green", icon: "🎨" },
+                    { clue: "PRINT MEDIA TERMS", words: ["CHECKER","PIECE","SCOOP","STOCK"], color: "purple", icon: "📰" },
+                    { clue: "FINANCIAL STAKES", words: ["PIECE","LOT","STOCK","SHARE"], color: "orange", icon: "📈" }
+                ],
+                explanations: {
+                    "PAWN": "The most numerous piece in the game of chess.",
+                    "MINIATURE": "A small, detailed model used as a game piece / A small, highly detailed portrait.",
+                    "STATUE": "A carved or cast figure as a work of art.",
+                    "CHECKER": "A piece used in checkers / A fact-checker in media.",
+                    "PIECE": "A token in a board game / An artwork / A written article / A share of a business.",
+                    "LOT": "An item or set of items for sale at auction / A bundle of shares.",
+                    "SCOOP": "An exclusive news story.",
+                    "STOCK": "A stock photo used in media / An ownership share in a company.",
+                    "SHARE": "A unit of ownership in a corporation or financial asset."
+                },
+                hints: []
+            },
+            {
+                id: 10,
+                title: "Rolling Stone",
+                description: "A puzzle of sport, building, kitchen prep, and color.",
+                centerWord: "STONE",
+                solutions: [
+                    [["BIRDIE", "MARBLE", "GRANITE"],["SEED", "STONE", "SLATE"],["PIT", "BROWN", "TAUPE"]],
+                    [["PIT", "SEED", "BIRDIE"],["BROWN", "STONE", "MARBLE"],["TAUPE", "SLATE", "GRANITE"]],
+                    [["TAUPE", "BROWN", "PIT"],["SLATE", "STONE", "SEED"],["GRANITE", "MARBLE", "BIRDIE"]],
+                    [["GRANITE", "SLATE", "TAUPE"],["MARBLE", "STONE", "BROWN"],["BIRDIE", "SEED", "PIT"]],
+                    [["GRANITE", "MARBLE", "BIRDIE"],["SLATE", "STONE", "SEED"],["TAUPE", "BROWN", "PIT"]],
+                    [["TAUPE", "SLATE", "GRANITE"],["BROWN", "STONE", "MARBLE"],["PIT", "SEED", "BIRDIE"]],
+                    [["BIRDIE", "SEED", "PIT"],["MARBLE", "STONE", "BROWN"],["GRANITE", "SLATE", "TAUPE"]],
+                    [["PIT", "BROWN", "TAUPE"],["SEED", "STONE", "SLATE"],["BIRDIE", "MARBLE", "GRANITE"]]
+                ],
+                allWords: ["BIRDIE", "MARBLE", "GRANITE", "SEED", "SLATE", "PIT", "BROWN", "TAUPE"],
+                quadrantClues: [
+                    { clue: "SPORTS & GAMES TERMS", words: ["BIRDIE", "MARBLE", "SEED", "STONE"], color: "blue", icon: "🏟️" },
+                    { clue: "BUILDING STONE MATERIALS", words: ["MARBLE", "GRANITE", "SLATE", "STONE"], color: "green", icon: "🏛️" },
+                    { clue: "KITCHEN PREP VERBS", words: ["SEED", "STONE", "PIT", "BROWN"], color: "purple", icon: "🍳" },
+                    { clue: "COLOR WORDS", words: ["SLATE", "STONE", "BROWN", "TAUPE"], color: "orange", icon: "🎨" }
+                ],
+                explanations: {
+                    "BIRDIE": "A score of one under par in golf.",
+                    "MARBLE": "A game piece / A type of stone.",
+                    "GRANITE": "A type of building stone.",
+                    "SEED": "A tournament ranking / To remove seeds from fruit.",
+                    "STONE": "A playing piece in Go or curling / A building material / To remove a stone from fruit / A color.",
+                    "SLATE": "A type of building stone / A color.",
+                    "PIT": "To remove a pit from fruit.",
+                    "BROWN": "To cook something until brown / A color.",
+                    "TAUPE": "A brownish-gray color."
+                },
+                hints: []
+            },
+            {
+                id: 11,
+                title: "What's Your Bid?",
+                description: "A puzzle of wagers, posted amounts, pricing actions, and policy.",
+                centerWord: "PRICE",
+                solutions: [
+                    [["POT", "ANTE", "FINE"],["RAISE", "PRICE", "RATE"],["QUOTE", "FREEZE", "CEILING"]],
+                    [["QUOTE", "RAISE", "POT"],["FREEZE", "PRICE", "ANTE"],["CEILING", "RATE", "FINE"]],
+                    [["CEILING", "FREEZE", "QUOTE"],["RATE", "PRICE", "RAISE"],["FINE", "ANTE", "POT"]],
+                    [["FINE", "RATE", "CEILING"],["ANTE", "PRICE", "FREEZE"],["POT", "RAISE", "QUOTE"]],
+                    [["FINE", "ANTE", "POT"],["RATE", "PRICE", "RAISE"],["CEILING", "FREEZE", "QUOTE"]],
+                    [["CEILING", "RATE", "FINE"],["FREEZE", "PRICE", "ANTE"],["QUOTE", "RAISE", "POT"]],
+                    [["POT", "RAISE", "QUOTE"],["ANTE", "PRICE", "FREEZE"],["FINE", "RATE", "CEILING"]],
+                    [["QUOTE", "FREEZE", "CEILING"],["RAISE", "PRICE", "RATE"],["POT", "ANTE", "FINE"]]
+                ],
+                allWords: ["POT", "ANTE", "FINE", "RAISE", "RATE", "QUOTE", "FREEZE", "CEILING"],
+                quadrantClues: [
+                    { clue: "GAMBLING POOLS & ACTIONS", words: ["POT", "ANTE", "RAISE", "PRICE"], color: "blue", icon: "🎰" },
+                    { clue: "REQUIRED PAYMENTS", words: ["ANTE", "FINE", "PRICE", "RATE"], color: "green", icon: "💵" },
+                    { clue: "PRICING ACTIONS (VERBS)", words: ["RAISE", "PRICE", "QUOTE", "FREEZE"], color: "purple", icon: "🧮" },
+                    { clue: "PRICE/RATE CONTROLS & POLICY", words: ["PRICE", "RATE", "FREEZE", "CEILING"], color: "orange", icon: "🏛️" }
+                ],
+                explanations: {
+                    "POT": "The prize money in a game of poker.",
+                    "ANTE": "A required stake to enter a poker hand / A payment required to participate.",
+                    "FINE": "A monetary penalty.",
+                    "RAISE": "To increase a bet / To increase a price.",
+                    "PRICE": "The bounty on someone's head / A cost / To set a cost / A policy tool.",
+                    "RATE": "A fixed charge / A government-controlled rate.",
+                    "QUOTE": "To state a price for a service.",
+                    "FREEZE": "To fix a price / A government-mandated price freeze.",
+                    "CEILING": "A government-imposed price limit."
+                },
+                hints: []
+            },
+            {
+                id: 12,
+                title: "Rising Action",
+                description: "Peak performance, dramatic moments, and final stages",
+                centerWord: "CLIMAX",
+                solutions: [
+                    [["ZENITH", "CRESCENDO", "CATHARSIS"],["FLUSH", "CLIMAX", "FINALE"],["LIBIDO", "FINISH", "OMEGA"]],
+                    [["LIBIDO", "FLUSH", "ZENITH"],["FINISH", "CLIMAX", "CRESCENDO"],["OMEGA", "FINALE", "CATHARSIS"]],
+                    [["OMEGA", "FINISH", "LIBIDO"],["FINALE", "CLIMAX", "FLUSH"],["CATHARSIS", "CRESCENDO", "ZENITH"]],
+                    [["CATHARSIS", "FINALE", "OMEGA"],["CRESCENDO", "CLIMAX", "FINISH"],["ZENITH", "FLUSH", "LIBIDO"]],
+                    [["CATHARSIS", "CRESCENDO", "ZENITH"],["FINALE", "CLIMAX", "FLUSH"],["OMEGA", "FINISH", "LIBIDO"]],
+                    [["ZENITH", "FLUSH", "LIBIDO"],["CRESCENDO", "CLIMAX", "FINISH"],["CATHARSIS", "FINALE", "OMEGA"]],
+                    [["LIBIDO", "FINISH", "OMEGA"],["FLUSH", "CLIMAX", "FINALE"],["ZENITH", "CRESCENDO", "CATHARSIS"]],
+                    [["OMEGA", "FINALE", "CATHARSIS"],["FINISH", "CLIMAX", "CRESCENDO"],["LIBIDO", "FLUSH", "ZENITH"]]
+                ],
+                allWords: ["ZENITH", "CRESCENDO", "CATHARSIS", "FLUSH", "FINALE", "LIBIDO", "FINISH", "OMEGA"],
+                quadrantClues: [
+                    { clue: "HEYDAY / PEAK PERIODS", words: ["ZENITH", "CRESCENDO", "FLUSH", "CLIMAX"], color: "blue", icon: "🌟" },
+                    { clue: "DRAMA & STORY TERMS", words: ["CRESCENDO", "CATHARSIS", "CLIMAX", "FINALE"], color: "green", icon: "🎭" },
+                    { clue: "SEXUAL STATES (PG)", words: ["FLUSH", "CLIMAX", "LIBIDO", "FINISH"], color: "purple", icon: "💕" },
+                    { clue: "FINAL STAGES & CONCLUSIONS", words: ["CLIMAX", "FINALE", "FINISH", "OMEGA"], color: "orange", icon: "🏁" }
+                ],
+                explanations: {
+                    "ZENITH": "The highest point or peak of something's success or power.",
+                    "CRESCENDO": "A gradual buildup to a peak / The dramatic culmination in music or narrative.",
+                    "CATHARSIS": "The emotional release or purging at a drama's climax.",
+                    "FLUSH": "The peak period of success or vitality / The physiological reddening response during arousal.",
+                    "CLIMAX": "The pinnacle or peak period / The dramatic high point of a story / The peak of sexual response / The crucial moment before resolution.",
+                    "FINALE": "The concluding section of a dramatic or musical work.",
+                    "LIBIDO": "Sexual drive or desire.",
+                    "FINISH": "To complete or conclude / To reach completion of an intimate act.",
+                    "OMEGA": "The final letter of the Greek alphabet / The end or last of something."
+                },
+                hints: []
+            },
+            {
+                id: 13,
+                title: "Full Bloom",
+                description: "From sprout to mastery, botanical growth and personal flourishing",
+                centerWord: "FLOWER",
+                solutions: [
+                    [["STEM", "BLOSSOM", "HEYDAY"],["BUD", "FLOWER", "PEAK"],["SPROUT", "THRIVE", "MASTER"]],
+                    [["SPROUT", "BUD", "STEM"],["THRIVE", "FLOWER", "BLOSSOM"],["MASTER", "PEAK", "HEYDAY"]],
+                    [["MASTER", "THRIVE", "SPROUT"],["PEAK", "FLOWER", "BUD"],["HEYDAY", "BLOSSOM", "STEM"]],
+                    [["HEYDAY", "PEAK", "MASTER"],["BLOSSOM", "FLOWER", "THRIVE"],["STEM", "BUD", "SPROUT"]],
+                    [["HEYDAY", "BLOSSOM", "STEM"],["PEAK", "FLOWER", "BUD"],["MASTER", "THRIVE", "SPROUT"]],
+                    [["SPROUT", "THRIVE", "MASTER"],["BUD", "FLOWER", "PEAK"],["STEM", "BLOSSOM", "HEYDAY"]],
+                    [["STEM", "BUD", "SPROUT"],["BLOSSOM", "FLOWER", "THRIVE"],["HEYDAY", "PEAK", "MASTER"]],
+                    [["MASTER", "PEAK", "HEYDAY"],["THRIVE", "FLOWER", "BLOSSOM"],["SPROUT", "BUD", "STEM"]]
+                ],
+                allWords: ["STEM", "BLOSSOM", "HEYDAY", "BUD", "PEAK", "SPROUT", "THRIVE", "MASTER"],
+                quadrantClues: [
+                    { clue: "BOTANICAL PARTS & BLOOMS", words: ["STEM", "BLOSSOM", "BUD", "FLOWER"], color: "green", icon: "🌸" },
+                    { clue: "PEAK PERIODS & PRIME TIMES", words: ["BLOSSOM", "HEYDAY", "FLOWER", "PEAK"], color: "blue", icon: "⏰" },
+                    { clue: "GROWTH & DEVELOPMENT", words: ["BUD", "FLOWER", "SPROUT", "THRIVE"], color: "purple", icon: "🌱" },
+                    { clue: "MASTERY & EXCELLENCE", words: ["FLOWER", "PEAK", "THRIVE", "MASTER"], color: "orange", icon: "🏆" }
+                ],
+                explanations: {
+                    "STEM": "The main structural part of a plant that supports leaves and flowers.",
+                    "BLOSSOM": "A flower or mass of flowers on a plant / A period of peak development or beauty.",
+                    "HEYDAY": "The period of greatest success, popularity, or power.",
+                    "BUD": "An undeveloped flower or leaf / The early stage of development.",
+                    "FLOWER": "The reproductive structure of a plant / To reach peak development / To grow and develop fully / To demonstrate mastery or excellence.",
+                    "PEAK": "The highest point of a period or cycle / The maximum level of performance or skill.",
+                    "SPROUT": "To begin to grow or develop from a seed or bud.",
+                    "THRIVE": "To grow vigorously and healthily / To prosper or flourish in one's endeavors.",
+                    "MASTER": "To acquire complete knowledge or skill in something."
+                },
+                hints: []
+            },
+            {
+                id: 14,
+                title: "Pressing Matters",
+                description: "A puzzle of newsrooms, type, laundry, and lifts",
+                centerWord: "PRESS",
+                solutions: [
+                    [["SCOOP", "COPY", "SERIF"],["SPIN", "PRESS", "PLATE"],["STARCH", "IRON", "SQUAT"]],
+                    [["STARCH", "SPIN", "SCOOP"],["IRON", "PRESS", "COPY"],["SQUAT", "PLATE", "SERIF"]],
+                    [["SQUAT", "IRON", "STARCH"],["PLATE", "PRESS", "SPIN"],["SERIF", "COPY", "SCOOP"]],
+                    [["SERIF", "PLATE", "SQUAT"],["COPY", "PRESS", "IRON"],["SCOOP", "SPIN", "STARCH"]],
+                    [["SERIF", "COPY", "SCOOP"],["PLATE", "PRESS", "SPIN"],["SQUAT", "IRON", "STARCH"]],
+                    [["SQUAT", "PLATE", "SERIF"],["IRON", "PRESS", "COPY"],["STARCH", "SPIN", "SCOOP"]],
+                    [["STARCH", "IRON", "SQUAT"],["SPIN", "PRESS", "PLATE"],["SCOOP", "COPY", "SERIF"]],
+                    [["SCOOP", "SPIN", "STARCH"],["COPY", "PRESS", "IRON"],["SERIF", "PLATE", "SQUAT"]]
+                ],
+                allWords: ["SCOOP", "COPY", "SERIF", "SPIN", "PLATE", "STARCH", "IRON", "SQUAT"],
+                quadrantClues: [
+                    { clue: "NEWS & MEDIA", words: ["SCOOP", "COPY", "SPIN", "PRESS"], color: "blue", icon: "📰" },
+                    { clue: "PRINTING & TYPOGRAPHY", words: ["COPY", "SERIF", "PRESS", "PLATE"], color: "green", icon: "🖨️" },
+                    { clue: "LAUNDRY & GARMENT CARE", words: ["SPIN", "PRESS", "STARCH", "IRON"], color: "purple", icon: "🧺" },
+                    { clue: "WEIGHTLIFTING & STRENGTH", words: ["PRESS", "PLATE", "IRON", "SQUAT"], color: "orange", icon: "🏋️" }
+                ],
+                explanations: {
+                    "SCOOP": "An exclusive news story obtained before competitors.",
+                    "COPY": "Written material for publication / Text prepared for printing.",
+                    "SERIF": "A small decorative stroke on letters in certain typefaces.",
+                    "SPIN": "To present news with a particular bias or angle / The rotating cycle in a washing machine.",
+                    "PRESS": "The news media collectively / A printing machine / To smooth clothes with heat and pressure / A weightlifting movement pushing weight overhead.",
+                    "PLATE": "A flat metal sheet used in printing / A weighted disc used in weightlifting.",
+                    "STARCH": "A substance used to stiffen fabric during laundering.",
+                    "IRON": "A heated tool for pressing clothes / Weightlifting equipment ('pumping iron').",
+                    "SQUAT": "A fundamental strength exercise lowering the body by bending the knees."
+                },
+                hints: []
+            },
+            {
+                id: 15,
+                title: "Current Events",
+                description: "A puzzle of hospitals, charges, service, and streams",
+                centerWord: "DISCHARGE",
+                solutions: [
+                    [["PATIENT", "PULSE", "OHM"],["MEDIC", "DISCHARGE", "CURRENT"],["BRIGADE", "DRAFT", "ESTUARY"]],
+                    [["BRIGADE", "MEDIC", "PATIENT"],["DRAFT", "DISCHARGE", "PULSE"],["ESTUARY", "CURRENT", "OHM"]],
+                    [["ESTUARY", "DRAFT", "BRIGADE"],["CURRENT", "DISCHARGE", "MEDIC"],["OHM", "PULSE", "PATIENT"]],
+                    [["OHM", "CURRENT", "ESTUARY"],["PULSE", "DISCHARGE", "DRAFT"],["PATIENT", "MEDIC", "BRIGADE"]],
+                    [["OHM", "PULSE", "PATIENT"],["CURRENT", "DISCHARGE", "MEDIC"],["ESTUARY", "DRAFT", "BRIGADE"]],
+                    [["ESTUARY", "CURRENT", "OHM"],["DRAFT", "DISCHARGE", "PULSE"],["BRIGADE", "MEDIC", "PATIENT"]],
+                    [["BRIGADE", "DRAFT", "ESTUARY"],["MEDIC", "DISCHARGE", "CURRENT"],["PATIENT", "PULSE", "OHM"]],
+                    [["PATIENT", "MEDIC", "BRIGADE"],["PULSE", "DISCHARGE", "DRAFT"],["OHM", "CURRENT", "ESTUARY"]]
+                ],
+                allWords: ["PATIENT", "PULSE", "OHM", "MEDIC", "CURRENT", "BRIGADE", "DRAFT", "ESTUARY"],
+                quadrantClues: [
+                    { clue: "MEDICINE & HEALTHCARE", words: ["PATIENT", "PULSE", "MEDIC", "DISCHARGE"], color: "blue", icon: "🩺" },
+                    { clue: "ELECTRICITY & ELECTROMAGNETISM", words: ["PULSE", "OHM", "DISCHARGE", "CURRENT"], color: "green", icon: "⚡" },
+                    { clue: "MILITARY & SERVICE", words: ["MEDIC", "DISCHARGE", "BRIGADE", "DRAFT"], color: "purple", icon: "🎖️" },
+                    { clue: "WATER & HYDROLOGY", words: ["DISCHARGE", "CURRENT", "DRAFT", "ESTUARY"], color: "orange", icon: "🌊" }
+                ],
+                explanations: {
+                    "PATIENT": "A person receiving medical care in a hospital or clinic.",
+                    "PULSE": "The rhythmic beating of arteries as blood is pumped / An electrical signal or wave.",
+                    "OHM": "The unit of electrical resistance in a circuit.",
+                    "MEDIC": "A medical practitioner or paramedic / A military medical corps member.",
+                    "DISCHARGE": "Release from hospital care / The flow of electrical current / Release from military service / The volume of water flowing from a river.",
+                    "CURRENT": "The flow of electrical charge through a conductor / A continuous movement of water in a river or ocean.",
+                    "BRIGADE": "A military unit typically commanded by a brigadier.",
+                    "DRAFT": "Compulsory military recruitment / The depth of water needed to float a vessel.",
+                    "ESTUARY": "The tidal mouth of a river where it meets the sea."
+                },
+                hints: []
+            },
+            {
+                id: 16,
+                title: "Code Words",
+                description: "Secrets, statutes, scripts, and signals",
+                centerWord: "CODE",
+                solutions: [
+                    [["SPY", "CLASSIFIED", "STATUTE"],["KEY", "CODE", "BILL"],["BOOLEAN", "CALL", "MODEM"]],
+                    [["BOOLEAN", "KEY", "SPY"],["CALL", "CODE", "CLASSIFIED"],["MODEM", "BILL", "STATUTE"]],
+                    [["MODEM", "CALL", "BOOLEAN"],["BILL", "CODE", "KEY"],["STATUTE", "CLASSIFIED", "SPY"]],
+                    [["STATUTE", "BILL", "MODEM"],["CLASSIFIED", "CODE", "CALL"],["SPY", "KEY", "BOOLEAN"]],
+                    [["STATUTE", "CLASSIFIED", "SPY"],["BILL", "CODE", "KEY"],["MODEM", "CALL", "BOOLEAN"]],
+                    [["MODEM", "BILL", "STATUTE"],["CALL", "CODE", "CLASSIFIED"],["BOOLEAN", "KEY", "SPY"]],
+                    [["BOOLEAN", "CALL", "MODEM"],["KEY", "CODE", "BILL"],["SPY", "CLASSIFIED", "STATUTE"]],
+                    [["SPY", "KEY", "BOOLEAN"],["CLASSIFIED", "CODE", "CALL"],["STATUTE", "BILL", "MODEM"]]
+                ],
+                allWords: ["SPY", "CLASSIFIED", "STATUTE", "KEY", "BILL", "BOOLEAN", "CALL", "MODEM"],
+                quadrantClues: [
+                    { clue: "ESPIONAGE & INTELLIGENCE", words: ["SPY", "CLASSIFIED", "KEY", "CODE"], color: "blue", icon: "🕵️" },
+                    { clue: "LAW & LEGISLATION", words: ["CLASSIFIED", "STATUTE", "CODE", "BILL"], color: "green", icon: "⚖️" },
+                    { clue: "PROGRAMMING & COMPUTER SCIENCE", words: ["KEY", "CODE", "BOOLEAN", "CALL"], color: "purple", icon: "💻" },
+                    { clue: "TELEPHONE & TELECOMMUNICATIONS", words: ["CODE", "BILL", "CALL", "MODEM"], color: "orange", icon: "📞" }
+                ],
+                explanations: {
+                    "SPY": "An agent engaged in espionage and intelligence gathering.",
+                    "CLASSIFIED": "Designated as secret or confidential / Categorized according to a system.",
+                    "STATUTE": "A written law passed by a legislative body.",
+                    "KEY": "A piece of information for decrypting messages / A reserved word in programming languages.",
+                    "CODE": "A system of secret communication / A systematic collection of laws / Instructions written in programming language / A dialing prefix for phone regions.",
+                    "BILL": "A proposed law presented to legislature / A statement of charges for services like telephone.",
+                    "BOOLEAN": "A data type in programming with true/false values.",
+                    "CALL": "To invoke a function in programming / To contact someone by telephone.",
+                    "MODEM": "A device for transmitting data over telephone lines."
+                },
+                hints: []
+            },
+            {
+                id: 17,
+                title: "Branching Out",
+                description: "Tree parts, river features, extending actions, and business terms",
+                centerWord: "BRANCH",
+                solutions: [
+                    [["BOUGH", "FORK", "TRIBUTARY"],["BUD", "BRANCH", "CHANNEL"],["RADIATE", "RELEASE", "MARKET"]],
+                    [["RADIATE", "BUD", "BOUGH"],["RELEASE", "BRANCH", "FORK"],["MARKET", "CHANNEL", "TRIBUTARY"]],
+                    [["MARKET", "RELEASE", "RADIATE"],["CHANNEL", "BRANCH", "BUD"],["TRIBUTARY", "FORK", "BOUGH"]],
+                    [["TRIBUTARY", "CHANNEL", "MARKET"],["FORK", "BRANCH", "RELEASE"],["BOUGH", "BUD", "RADIATE"]],
+                    [["TRIBUTARY", "FORK", "BOUGH"],["CHANNEL", "BRANCH", "BUD"],["MARKET", "RELEASE", "RADIATE"]],
+                    [["MARKET", "CHANNEL", "TRIBUTARY"],["RELEASE", "BRANCH", "FORK"],["RADIATE", "BUD", "BOUGH"]],
+                    [["RADIATE", "RELEASE", "MARKET"],["BUD", "BRANCH", "CHANNEL"],["BOUGH", "FORK", "TRIBUTARY"]],
+                    [["BOUGH", "BUD", "RADIATE"],["FORK", "BRANCH", "RELEASE"],["TRIBUTARY", "CHANNEL", "MARKET"]]
+                ],
+                allWords: ["BOUGH", "FORK", "TRIBUTARY", "BUD", "CHANNEL", "RADIATE", "RELEASE", "MARKET"],
+                quadrantClues: [
+                    { clue: "TREE PARTS", words: ["BOUGH", "FORK", "BUD", "BRANCH"], color: "green", icon: "🌳" },
+                    { clue: "RIVER FEATURES", words: ["FORK", "TRIBUTARY", "BRANCH", "CHANNEL"], color: "blue", icon: "🌊" },
+                    { clue: "PUT FORTH / EXTEND", words: ["BUD", "BRANCH", "RADIATE", "RELEASE"], color: "purple", icon: "🌱" },
+                    { clue: "BUSINESS TERMS", words: ["BRANCH", "CHANNEL", "RELEASE", "MARKET"], color: "orange", icon: "💼" }
+                ],
+                explanations: {
+                    "BOUGH": "A main branch of a tree.",
+                    "FORK": "A division into branches of a tree / A point where a river splits into two streams.",
+                    "TRIBUTARY": "A stream or river flowing into a larger river or lake.",
+                    "BUD": "An undeveloped shoot on a plant / To begin to grow or develop.",
+                    "BRANCH": "A limb growing from a tree trunk / A division of a river / To extend outward in different directions / A local office of a business.",
+                    "CHANNEL": "The bed of a river or waterway / A route for distributing goods or services.",
+                    "RADIATE": "To spread out from a central point in all directions.",
+                    "RELEASE": "To issue or put forth something / To launch a product or publication.",
+                    "MARKET": "A place or system for buying and selling / The business environment for a product."
+                },
+                hints: []
+            }
+        ];
+
+        function ConnectionaryGame() {
+            const [currentScreen, setCurrentScreen] = useState('gallery'); // 'gallery' or 'game'
+            const [currentPuzzleIndex, setCurrentPuzzleIndex] = useState(0);
+            const [grid, setGrid] = useState([]);
+            const [shuffledClues, setShuffledClues] = useState([]);
+            const [draggedItem, setDraggedItem] = useState(null);
+            const [solved, setSolved] = useState(false);
+            const [completedThemes, setCompletedThemes] = useState([]);
+            const [moves, setMoves] = useState(0);
+            const [hintsUsed, setHintsUsed] = useState(0);
+            const [showHint, setShowHint] = useState(false);
+            const [currentHint, setCurrentHint] = useState('');
+            const [timer, setTimer] = useState(0);
+        const [showHowToPlay, setShowHowToPlay] = useState(false);
+            const [isTimerRunning, setIsTimerRunning] = useState(false);
+            const [selectedCell, setSelectedCell] = useState(null);
+            const [history, setHistory] = useState([]);
+            const [historyIndex, setHistoryIndex] = useState(-1);
+            const [showTutorial, setShowTutorial] = useState(false);
+            const [completedPuzzles, setCompletedPuzzles] = useState([]);
+            const [isSolutionShown, setIsSolutionShown] = useState(false);
+            const [currentRotation, setCurrentRotation] = useState(0);
+            const [hasRotated, setHasRotated] = useState(false);
+            const [stats, setStats] = useState({
+                puzzlesCompleted: 0,
+                totalMoves: 0,
+                totalTime: 0,
+                totalHints: 0,
+                bestScores: {}
+            });
+            const [highlightedQuadrant, setHighlightedQuadrant] = useState(null);
+            const [celebrationStep, setCelebrationStep] = useState(-1); // -1=not started, 0=delay, 1-4=spotlight quadrants, 5=all green
+
+            // Auto-show tutorial on very first app launch
+            useEffect(() => {
+                const hasSeenTutorial = localStorage.getItem('connectionary_tutorial_seen');
+                const hasPlayedBefore = localStorage.getItem('connectionary_has_played');
+                // Only show if they haven't seen tutorial AND haven't played before
+                if (!hasSeenTutorial && !hasPlayedBefore) {
+                    const tutorialTimer = setTimeout(() => {
+                        setShowTutorial(true);
+                    }, 500); // Show quickly after app loads
+                    return () => clearTimeout(tutorialTimer);
+                }
+            }, []); // Empty dependency array = runs once on mount
+
+            const currentGameData = PUZZLES[currentPuzzleIndex];
+
+            // Load saved data from localStorage
+            useEffect(() => {
+                const savedStats = localStorage.getItem('connectionaryStats');
+                if (savedStats) {
+                    setStats(JSON.parse(savedStats));
+                }
+                const savedCompleted = localStorage.getItem('connectionaryCompletedPuzzles');
+                if (savedCompleted) {
+                    setCompletedPuzzles(JSON.parse(savedCompleted));
+                }
+                const savedTutorial = localStorage.getItem('connectionaryTutorialShown');
+                if (!savedTutorial && currentScreen === 'game') {
+                    setShowTutorial(true);
+                    localStorage.setItem('connectionaryTutorialShown', 'true');
+                }
+            }, []);
+
+            // Timer effect
+            useEffect(() => {
+                let interval;
+                if (isTimerRunning && !solved && currentScreen === 'game') {
+                    interval = setInterval(() => {
+                        setTimer(t => t + 1);
+                    }, 1000);
+                } else {
+                    clearInterval(interval);
+                }
+                return () => clearInterval(interval);
+            }, [isTimerRunning, solved, currentScreen]);
+
+            // Celebration sequence effect - triggers when puzzle is solved
+            useEffect(() => {
+                if (solved && celebrationStep === -1) {
+                    // Sequence: 0=delay, 1-4=spotlight each quadrant, 5=all green
+                    const sequence = [0, 1, 2, 3, 4, 5];
+                    let currentIndex = 0;
+                    
+                    const interval = setInterval(() => {
+                        currentIndex++;
+                        if (currentIndex < sequence.length) {
+                            setCelebrationStep(sequence[currentIndex]);
+                        } else {
+                            clearInterval(interval);
+                        }
+                    }, 1500); // 1.5 seconds per step
+                    
+                    return () => clearInterval(interval);
+                }
+            }, [solved]); // Only depend on solved, not celebrationStep
+
+            const formatTime = (seconds) => {
+                const mins = Math.floor(seconds / 60);
+                const secs = seconds % 60;
+                return `${mins}:${secs.toString().padStart(2, '0')}`;
+            };
+
+            const calculateScore = () => {
+                if (isSolutionShown) return 0; // No points if solution was shown
+                const baseScore = 1000;
+                const movePenalty = moves * 10;
+                const timePenalty = Math.floor(timer / 10) * 5;
+                const hintPenalty = hintsUsed * 50;
+                return Math.max(100, baseScore - movePenalty - timePenalty - hintPenalty);
+            };
+
+            const shuffleArray = (array) => {
+                const shuffled = [...array];
+                for (let i = shuffled.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+                }
+                return shuffled;
+            };
+
+            const selectPuzzle = (index) => {
+                setCurrentPuzzleIndex(index);
+                setCurrentScreen('game');
+                // Mark that user has played
+                localStorage.setItem('connectionary_has_played', 'true');
+                // Tutorial shows on first game play
+                const savedTutorial = localStorage.getItem('connectionaryTutorialShown');
+                if (!savedTutorial) {
+                    setShowTutorial(true);
+                    localStorage.setItem('connectionaryTutorialShown', 'true');
+                }
+            };
+
+            const backToGallery = () => {
+                setCurrentScreen('gallery');
+            };
+
+            const initializeGame = () => {
+                const primarySolution = currentGameData.solutions[0].flat();
+                const allMovableWords = [...currentGameData.allWords];
+                
+                let finalGrid;
+                let shuffleAttempts = 0;
+                const MAX_SHUFFLE_ATTEMPTS = 100;
+
+                const checkForCompleteQuadrants = (candidateGrid) => {
+                    // Check all four quadrants to see if any are complete
+                    const physicalQuadrantPositions = [
+                        [[0,0],[0,1],[1,0],[1,1]],
+                        [[0,1],[0,2],[1,1],[1,2]],
+                        [[1,0],[1,1],[2,0],[2,1]],
+                        [[1,1],[1,2],[2,1],[2,2]]
+                    ];
+
+                    for (const positions of physicalQuadrantPositions) {
+                        const playerQuadrantWords = positions.map(([r, c]) => candidateGrid[posToIndex(r, c)]);
+                        
+                        // Check against all valid solutions
+                        for (const solution of currentGameData.solutions) {
+                            const solutionGrid = solution.flat();
+                            const solutionQuadrantWords = positions.map(([r, c]) => solutionGrid[posToIndex(r, c)]);
+                            
+                            // If this quadrant matches exactly, it's complete
+                            if (JSON.stringify(playerQuadrantWords) === JSON.stringify(solutionQuadrantWords)) {
+                                return true; // Found a complete quadrant
+                            }
+                        }
+                    }
+                    return false; // No complete quadrants found
+                };
+
+                do {
+                    let candidateMovable = shuffleArray(allMovableWords);
+                    let candidateGrid = [];
+                    let movableIndex = 0;
+                    
+                    for(let i = 0; i < 9; i++) {
+                        if (i === 4) {
+                            candidateGrid.push(currentGameData.centerWord);
+                        } else {
+                            candidateGrid.push(candidateMovable[movableIndex++]);
+                        }
+                    }
+                    
+                    // Check if any quadrants are complete
+                    const hasCompleteQuadrant = checkForCompleteQuadrants(candidateGrid);
+                    
+                    // Also check that it's not already solved
+                    const currentGridStr = JSON.stringify(candidateGrid);
+                    let isAlreadySolved = false;
+                    for (const solution of currentGameData.solutions) {
+                        if (currentGridStr === JSON.stringify(solution.flat())) {
+                            isAlreadySolved = true;
+                            break;
+                        }
+                    }
+                    
+                    // Accept the grid if no quadrants are complete and it's not solved
+                    if (!hasCompleteQuadrant && !isAlreadySolved) {
+                        finalGrid = candidateGrid;
+                        break;
+                    }
+
+                    shuffleAttempts++;
+                    if (shuffleAttempts >= MAX_SHUFFLE_ATTEMPTS) {
+                        // If we can't find a good shuffle, just use the last attempt
+                        finalGrid = candidateGrid;
+                        break;
+                    }
+                } while (true);
+                
+                setGrid(finalGrid);
+                setShuffledClues(shuffleArray(currentGameData.quadrantClues));
+                setSolved(false);
+                setCompletedThemes([]);
+                setMoves(0);
+                setHintsUsed(0);
+                setShowHint(false);
+                setTimer(0);
+                setIsTimerRunning(true);
+                setHistory([finalGrid]);
+                setHistoryIndex(0);
+                setSelectedCell(null);
+                setIsSolutionShown(false);
+                setCurrentRotation(0);
+                setHasRotated(false);
+                setHighlightedQuadrant(null);
+                setCelebrationStep(-1);
+            };
+
+            const solvePuzzle = () => {
+                if (!currentGameData) return;
+                
+                // Use the first solution (original construction)
+                const solution = currentGameData.solutions[0].flat();
+                setGrid(solution);
+                setSolved(true);
+                setCompletedThemes(currentGameData.quadrantClues);
+                setIsSolutionShown(true);
+                setCurrentRotation(0);
+                setHasRotated(false);
+                setIsTimerRunning(false);
+                
+                // Update history
+                const newHistory = history.slice(0, historyIndex + 1);
+                newHistory.push(solution);
+                setHistory(newHistory);
+                setHistoryIndex(newHistory.length - 1);
+            };
+            
+            const rotateSolution = () => {
+                if (!currentGameData) return;
+                
+                // Cycle through the 4 main rotations (0, 90, 180, 270 degrees)
+                // solutions[0] = original, solutions[1] = 90° CCW, solutions[2] = 180°, solutions[3] = 270° CCW
+                const nextRotation = (currentRotation + 1) % 4;
+                const rotationIndex = nextRotation === 0 ? 0 : 
+                                    nextRotation === 1 ? 2 : 
+                                    nextRotation === 2 ? 4 : 6;
+                
+                const solution = currentGameData.solutions[rotationIndex].flat();
+                setGrid(solution);
+                setCurrentRotation(nextRotation);
+                setHasRotated(true);
+                
+                // Update history
+                const newHistory = history.slice(0, historyIndex + 1);
+                newHistory.push(solution);
+                setHistory(newHistory);
+                setHistoryIndex(newHistory.length - 1);
+            };
+
+            useEffect(() => {
+                if (currentScreen === 'game') {
+                    initializeGame();
+                }
+            }, [currentPuzzleIndex, currentScreen]);
+
+            const posToIndex = (row, col) => row * 3 + col;
+
+            const findThemeForWords = (words) => {
+                const sortedWords = [...words].sort();
+                return currentGameData.quadrantClues.find(theme => 
+                    JSON.stringify([...theme.words].sort()) === JSON.stringify(sortedWords)
+                );
+            };
+
+            useEffect(() => {
+                if (!currentGameData || grid.length === 0 || currentScreen !== 'game') return;
+
+                const newCompletedThemes = [];
+                const physicalQuadrantPositions = [
+                    [[0,0],[0,1],[1,0],[1,1]],
+                    [[0,1],[0,2],[1,1],[1,2]],
+                    [[1,0],[1,1],[2,0],[2,1]],
+                    [[1,1],[1,2],[2,1],[2,2]]
+                ];
+
+                physicalQuadrantPositions.forEach((positions) => {
+                    const playerQuadrantWords = positions.map(([r, c]) => grid[posToIndex(r, c)]);
+                    for (const solution of currentGameData.solutions) {
+                        const solutionGrid = solution.flat();
+                        const solutionQuadrantWords = positions.map(([r, c]) => solutionGrid[posToIndex(r, c)]);
+                        if (JSON.stringify(playerQuadrantWords) === JSON.stringify(solutionQuadrantWords)) {
+                            const theme = findThemeForWords(playerQuadrantWords);
+                            if (theme && !newCompletedThemes.includes(theme.clue)) {
+                                newCompletedThemes.push(theme.clue);
+                            }
+                        }
+                    }
+                });
+                
+                // Check for newly completed themes
+                if (newCompletedThemes.length > completedThemes.length) {
+                    const newTheme = newCompletedThemes.find(t => !completedThemes.includes(t));
+                    if (newTheme) {
+                        const element = document.querySelector(`[data-theme="${newTheme}"]`);
+                        if (element) {
+                            element.classList.add('theme-complete');
+                            setTimeout(() => element.classList.remove('theme-complete'), 500);
+                        }
+                    }
+                }
+                
+                setCompletedThemes(newCompletedThemes);
+
+                const currentGridStr = JSON.stringify(grid);
+                for (const solution of currentGameData.solutions) {
+                    if (currentGridStr === JSON.stringify(solution.flat())) {
+                        setSolved(true);
+                        setIsTimerRunning(false);
+                        
+                        // Update completed puzzles
+                        if (!completedPuzzles.includes(currentGameData.id)) {
+                            const newCompleted = [...completedPuzzles, currentGameData.id];
+                            setCompletedPuzzles(newCompleted);
+                            localStorage.setItem('connectionaryCompletedPuzzles', JSON.stringify(newCompleted));
+                        }
+                        
+                        // Update statistics
+                        const newStats = {...stats};
+                        newStats.puzzlesCompleted++;
+                        newStats.totalMoves += moves;
+                        newStats.totalTime += timer;
+                        newStats.totalHints += hintsUsed;
+                        
+                        const score = calculateScore();
+                        if (!newStats.bestScores[currentGameData.id] || score > newStats.bestScores[currentGameData.id]) {
+                            newStats.bestScores[currentGameData.id] = score;
+                        }
+                        
+                        setStats(newStats);
+                        localStorage.setItem('connectionaryStats', JSON.stringify(newStats));
+                        return;
+                    }
+                }
+            }, [grid, currentScreen]);
+
+            const performMove = (sourceIndex, targetIndex) => {
+                if (sourceIndex === targetIndex || sourceIndex === 4 || targetIndex === 4) return;
+                
+                const newGrid = [...grid];
+                [newGrid[sourceIndex], newGrid[targetIndex]] = [newGrid[targetIndex], newGrid[sourceIndex]];
+                
+                setGrid(newGrid);
+                setMoves(moves + 1);
+                
+                // Add to history for undo/redo
+                const newHistory = history.slice(0, historyIndex + 1);
+                newHistory.push(newGrid);
+                setHistory(newHistory);
+                setHistoryIndex(newHistory.length - 1);
+            };
+
+            const performDrop = (dropIndex = null) => {
+                if (!draggedItem || dropIndex === null || solved) return;
+                const { index: sourceIndex } = draggedItem;
+                performMove(sourceIndex, dropIndex);
+                setDraggedItem(null);
+            };
+
+            // Keyboard controls
+            useEffect(() => {
+                if (currentScreen !== 'game') return;
+                
+                const handleKeyPress = (e) => {
+                    if (solved) return;
+                    
+                    // Undo/Redo
+                    if (e.ctrlKey || e.metaKey) {
+                        if (e.key === 'z' && historyIndex > 0) {
+                            setGrid(history[historyIndex - 1]);
+                            setHistoryIndex(historyIndex - 1);
+                        } else if (e.key === 'y' && historyIndex < history.length - 1) {
+                            setGrid(history[historyIndex + 1]);
+                            setHistoryIndex(historyIndex + 1);
+                        }
+                        return;
+                    }
+                    
+                    // Cell selection with number keys
+                    if (e.key >= '1' && e.key <= '9') {
+                        const index = parseInt(e.key) - 1;
+                        if (index === 4) return; // Center cell
+                        if (selectedCell === null) {
+                            setSelectedCell(index);
+                        } else {
+                            performMove(selectedCell, index);
+                            setSelectedCell(null);
+                        }
+                    }
+                    
+                    // Escape to deselect
+                    if (e.key === 'Escape') {
+                        setSelectedCell(null);
+                    }
+                    
+                    // H for hint
+                    if (e.key === 'h' || e.key === 'H') {
+                        getHint();
+                    }
+                };
+                
+                window.addEventListener('keydown', handleKeyPress);
+                return () => window.removeEventListener('keydown', handleKeyPress);
+            }, [selectedCell, solved, historyIndex, history, currentScreen]);
+
+            const getHint = () => {
+                if (!currentGameData.hints || currentGameData.hints.length === 0) {
+                    setCurrentHint("No hints available for this puzzle");
+                    setShowHint(true);
+                    return;
+                }
+                if (hintsUsed >= currentGameData.hints.length) {
+                    setCurrentHint("No more hints available!");
+                } else {
+                    setCurrentHint(currentGameData.hints[hintsUsed]);
+                    setHintsUsed(hintsUsed + 1);
+                }
+                setShowHint(true);
+            };
+            
+            const handleDragStart = (e, word, index) => { 
+                if (!solved && index !== 4) { 
+                    setDraggedItem({ word, index }); 
+                    e.target.classList.add('dragging');
+                    setSelectedCell(null);
+                } 
+            };
+            
+            const handleDragEnd = (e) => e.target.classList.remove('dragging');
+            const handleDragOver = (e) => e.preventDefault();
+            const handleDrop = (e, dropIndex) => { 
+                e.preventDefault(); 
+                e.currentTarget.classList.remove('drag-over'); 
+                performDrop(dropIndex); 
+            };
+            const handleDragEnter = (e) => { if (!solved) e.currentTarget.classList.add('drag-over'); };
+            const handleDragLeave = (e) => e.currentTarget.classList.remove('drag-over');
+
+            const handleCellClick = (index) => {
+                if (solved || index === 4) return;
+                
+                if (selectedCell === null) {
+                    setSelectedCell(index);
+                } else if (selectedCell === index) {
+                    setSelectedCell(null);
+                } else {
+                    performMove(selectedCell, index);
+                    setSelectedCell(null);
+                }
+            };
+
+            const handleQuadrantIconClick = (quadrantIndex) => {
+                if (highlightedQuadrant === quadrantIndex) {
+                    setHighlightedQuadrant(null);
+                } else {
+                    setHighlightedQuadrant(quadrantIndex);
+                }
+            };
+
+            const getCellQuadrantClass = (idx) => {
+                const quadrantCells = [
+                    [0, 1, 3, 4],  // top-left
+                    [1, 2, 4, 5],  // top-right
+                    [3, 4, 6, 7],  // bottom-left
+                    [4, 5, 7, 8]   // bottom-right
+                ];
+                
+                // CELEBRATION MODE: Green highlighting during/after solve celebration
+                if (celebrationStep > 0) { // Skip step 0 (initial delay)
+                    for (let qIdx = 0; qIdx < 4; qIdx++) {
+                        const cells = quadrantCells[qIdx];
+                        if (!cells.includes(idx)) continue;
+                        
+                        let shouldCelebrate = false;
+                        
+                        // Steps 1-4: Spotlight mode (one quadrant at a time)
+                        if (celebrationStep >= 1 && celebrationStep <= 4) {
+                            const spotlightQuadrant = celebrationStep - 1; // step 1->Q0, 2->Q1, 3->Q2, 4->Q3
+                            shouldCelebrate = (qIdx === spotlightQuadrant);
+                        }
+                        // Step 5: All quadrants green permanently
+                        else if (celebrationStep === 5) {
+                            shouldCelebrate = true;
+                        }
+                        
+                        if (shouldCelebrate) {
+                            let celebrationClass = 'celebration-highlight';
+                            
+                            if (qIdx === 0) { // top-left
+                                if (idx === 0) celebrationClass += ' celebration-top-left';
+                                else if (idx === 1) celebrationClass += ' celebration-top-right';
+                                else if (idx === 3) celebrationClass += ' celebration-bottom-left';
+                                else if (idx === 4) celebrationClass += ' celebration-bottom-right';
+                            } else if (qIdx === 1) { // top-right
+                                if (idx === 1) celebrationClass += ' celebration-top-left';
+                                else if (idx === 2) celebrationClass += ' celebration-top-right';
+                                else if (idx === 4) celebrationClass += ' celebration-bottom-left';
+                                else if (idx === 5) celebrationClass += ' celebration-bottom-right';
+                            } else if (qIdx === 2) { // bottom-left
+                                if (idx === 3) celebrationClass += ' celebration-top-left';
+                                else if (idx === 4) celebrationClass += ' celebration-top-right';
+                                else if (idx === 6) celebrationClass += ' celebration-bottom-left';
+                                else if (idx === 7) celebrationClass += ' celebration-bottom-right';
+                            } else if (qIdx === 3) { // bottom-right
+                                if (idx === 4) celebrationClass += ' celebration-top-left';
+                                else if (idx === 5) celebrationClass += ' celebration-top-right';
+                                else if (idx === 7) celebrationClass += ' celebration-bottom-left';
+                                else if (idx === 8) celebrationClass += ' celebration-bottom-right';
+                            }
+                            
+                            return celebrationClass;
+                        }
+                    }
+                }
+                
+                // NORMAL MODE: Amber highlighting during gameplay
+                // Check each quadrant to see if it should be highlighted
+                for (let qIdx = 0; qIdx < 4; qIdx++) {
+                    const cells = quadrantCells[qIdx];
+                    
+                    // Check if this cell is in this quadrant
+                    if (!cells.includes(idx)) continue;
+                    
+                    // Determine if this quadrant should be highlighted
+                    let shouldHighlight = false;
+                    
+                    // Option 1: Quadrant is completed (auto-highlight during gameplay)
+                    const quadrantWords = cells.map(pos => grid[pos]);
+                    for (const solution of currentGameData.solutions) {
+                        const solutionGrid = solution.flat();
+                        const solutionQuadrantWords = cells.map(pos => solutionGrid[pos]);
+                        
+                        if (JSON.stringify(quadrantWords) === JSON.stringify(solutionQuadrantWords)) {
+                            const theme = currentGameData.quadrantClues.find(clue => 
+                                clue.words.every(w => quadrantWords.includes(w))
+                            );
+                            if (theme && completedThemes.includes(theme.clue)) {
+                                shouldHighlight = true;
+                                break;
+                            }
+                        }
+                    }
+                    
+                    // Option 2: Quadrant is clicked after solve (manual highlight toggle)
+                    if (solved && highlightedQuadrant === qIdx) {
+                        shouldHighlight = true;
+                    }
+                    
+                    // Apply highlighting if needed
+                    if (shouldHighlight) {
+                        let edgeClass = 'highlighted-quadrant';
+                        
+                        if (qIdx === 0) { // top-left
+                            if (idx === 0) edgeClass += ' quadrant-top-left';
+                            else if (idx === 1) edgeClass += ' quadrant-top-right';
+                            else if (idx === 3) edgeClass += ' quadrant-bottom-left';
+                            else if (idx === 4) edgeClass += ' quadrant-bottom-right';
+                        } else if (qIdx === 1) { // top-right
+                            if (idx === 1) edgeClass += ' quadrant-top-left';
+                            else if (idx === 2) edgeClass += ' quadrant-top-right';
+                            else if (idx === 4) edgeClass += ' quadrant-bottom-left';
+                            else if (idx === 5) edgeClass += ' quadrant-bottom-right';
+                        } else if (qIdx === 2) { // bottom-left
+                            if (idx === 3) edgeClass += ' quadrant-top-left';
+                            else if (idx === 4) edgeClass += ' quadrant-top-right';
+                            else if (idx === 6) edgeClass += ' quadrant-bottom-left';
+                            else if (idx === 7) edgeClass += ' quadrant-bottom-right';
+                        } else if (qIdx === 3) { // bottom-right
+                            if (idx === 4) edgeClass += ' quadrant-top-left';
+                            else if (idx === 5) edgeClass += ' quadrant-top-right';
+                            else if (idx === 7) edgeClass += ' quadrant-bottom-left';
+                            else if (idx === 8) edgeClass += ' quadrant-bottom-right';
+                        }
+                        
+                        return edgeClass;
+                    }
+                }
+                
+                return '';
+            };
+
+            const nextPuzzle = () => {
+                if (currentPuzzleIndex < PUZZLES.length - 1) {
+                    setCurrentPuzzleIndex(currentPuzzleIndex + 1);
+                } else {
+                    setCurrentPuzzleIndex(0);
+                }
+            };
+
+            // Puzzle Gallery Screen
+            if (currentScreen === 'gallery') {
+                return (
+                    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4 md:p-8">
+                        <div className="max-w-6xl mx-auto">
+                            <div className="mb-8">
+  <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+    <div className="text-center md:text-left">
+      <h1 className="text-4xl md:text-5xl font-bold text-white leading-tight">CONNECTIONARY</h1>
+      <p className="text-slate-300 text-lg">Choose a puzzle to play</p>
+      <div className="mt-1 text-slate-400">
+        {completedPuzzles.length} of {PUZZLES.length} puzzles completed
+      </div>
+    </div>
+    <div className="mt-2 md:mt-0">
+      <button
+        onClick={() => setShowTutorial(true)}
+        className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-4 rounded-lg shadow-md shadow-blue-900/30 transition-colors"
+        title="Quick overview of rules and tips"
+        aria-label="How to Play"
+      >
+        <span>📖</span>
+        <span>How to Play</span>
+      </button>
+    </div>
+  </div>
+</div>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                {PUZZLES.map((puzzle, index) => {
+                                    const isCompleted = completedPuzzles.includes(puzzle.id);
+                                    const bestScore = stats.bestScores[puzzle.id];
+                                    
+                                    return (
+                                        <div 
+                                            key={puzzle.id}
+                                            onClick={() => selectPuzzle(index)}
+                                            className="bg-slate-800 rounded-xl p-6 cursor-pointer transform transition-all hover:scale-105 hover:bg-slate-700 relative"
+                                        >
+                                            <h3 className="text-2xl font-bold text-white mb-3">{puzzle.title}</h3>
+                                            
+                                            <p className="text-slate-400 text-sm mb-3">{puzzle.description}</p>
+                                            
+                                            {bestScore && (
+                                                <div className="text-center">
+                                                    <span className="text-yellow-400 text-sm">Best Score: {bestScore}</span>
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                            
+                            
+                        </div>
+                        
+                        {/* Tutorial Modal for Gallery */}
+                        {showTutorial && (
+                            <div className="modal">
+                                <div className="modal-content bg-slate-800 rounded-xl max-w-md mx-4 flex flex-col" style={{maxHeight: '85vh'}}>
+                                    <div className="p-6 pb-2">
+                                        <h2 className="text-2xl font-bold text-white mb-3 text-center">Welcome to CONNECTIONARY!</h2>
+                                    </div>
+                                    <div className="px-6 overflow-y-auto flex-1" style={{maxHeight: 'calc(85vh - 180px)'}}>
+                                        <div className="space-y-2.5 text-slate-300 text-sm">
+                                        <div className="bg-blue-900 bg-opacity-30 p-2.5 rounded-lg">
+                                            <p className="text-sm">🎯 <strong className="text-white">Your Goal:</strong></p>
+                                            <p className="text-sm">Arrange 9 words in a 3×3 grid where each corner quadrant forms a complete theme.</p>
+                                        </div>
+                                        
+                                        <div className="bg-slate-700 p-2.5 rounded-lg">
+                                            <p className="text-xs text-slate-400 mb-2">📐 HOW QUADRANTS OVERLAP</p>
+                                            
+                                            {/* Mini Grid Visualization - matching actual game appearance */}
+                                            <div className="relative mx-auto mb-2" style={{width: '165px', height: '165px'}}>
+                                                {/* Base 3x3 grid with white cells like the actual game */}
+                                                <div className="grid grid-cols-3 gap-1">
+                                                    {[1,2,3,4,5,6,7,8,9].map((num) => (
+                                                        <div 
+                                                            key={num} 
+                                                            className={`${num === 5 ? 'bg-yellow-500' : 'bg-white'} 
+                                                                      rounded flex items-center justify-center border-2 
+                                                                      ${num === 5 ? 'border-yellow-600' : 'border-slate-400'}`}
+                                                            style={{width: '53px', height: '53px'}}
+                                                        >
+                                                            <span className={`${num === 5 ? 'text-black font-bold' : 'text-slate-600'} text-sm`}>
+                                                                {num === 5 ? 'ALL' : num}
+                                                            </span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                                
+                                                {/* Subtle overlapping quadrant outlines */}
+                                                {/* Top-Left Quadrant outline */}
+                                                <div 
+                                                    className="absolute pointer-events-none"
+                                                    style={{
+                                                        top: '-2px',
+                                                        left: '-2px',
+                                                        width: '110px',
+                                                        height: '110px',
+                                                        border: '3px solid #3B82F6',
+                                                        borderRadius: '12px',
+                                                        opacity: 0.6
+                                                    }}
+                                                />
+                                                
+                                                {/* Top-Right Quadrant outline */}
+                                                <div 
+                                                    className="absolute pointer-events-none"
+                                                    style={{
+                                                        top: '-2px',
+                                                        right: '-2px',
+                                                        width: '110px',
+                                                        height: '110px',
+                                                        border: '3px solid #10B981',
+                                                        borderRadius: '12px',
+                                                        opacity: 0.6
+                                                    }}
+                                                />
+                                                
+                                                {/* Bottom-Left Quadrant outline */}
+                                                <div 
+                                                    className="absolute pointer-events-none"
+                                                    style={{
+                                                        bottom: '-2px',
+                                                        left: '-2px',
+                                                        width: '110px',
+                                                        height: '110px',
+                                                        border: '3px solid #8B5CF6',
+                                                        borderRadius: '12px',
+                                                        opacity: 0.6
+                                                    }}
+                                                />
+                                                
+                                                {/* Bottom-Right Quadrant outline */}
+                                                <div 
+                                                    className="absolute pointer-events-none"
+                                                    style={{
+                                                        bottom: '-2px',
+                                                        right: '-2px',
+                                                        width: '110px',
+                                                        height: '110px',
+                                                        border: '3px solid #F97316',
+                                                        borderRadius: '12px',
+                                                        opacity: 0.6
+                                                    }}
+                                                />
+                                            </div>
+                                            
+                                            {/* Correct legend matching positions */}
+                                            <div className="text-xs text-slate-300">
+                                                <p className="text-center mb-2 font-semibold">Each corner forms a 2×2 quadrant:</p>
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    <div className="flex items-center gap-2">
+                                                        <div style={{width: '12px', height: '12px', border: '2px solid #3B82F6'}} className="rounded"></div>
+                                                        <span>Cells 1,2,4,5 (Top-Left)</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <div style={{width: '12px', height: '12px', border: '2px solid #10B981'}} className="rounded"></div>
+                                                        <span>Cells 2,3,5,6 (Top-Right)</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <div style={{width: '12px', height: '12px', border: '2px solid #8B5CF6'}} className="rounded"></div>
+                                                        <span>Cells 4,5,7,8 (Bottom-Left)</span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <div style={{width: '12px', height: '12px', border: '2px solid #F97316'}} className="rounded"></div>
+                                                        <span>Cells 5,6,8,9 (Bottom-Right)</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        
+                                        <div className="bg-yellow-900 bg-opacity-30 p-2.5 rounded-lg">
+                                            <p>🔄 <strong className="text-yellow-400">The Unique Challenge:</strong></p>
+                                            <p className="text-xs">Notice how the quadrants overlap! The golden center (5) belongs to ALL four themes. Edge positions (2,4,6,8) are shared between two quadrants.</p>
+                                        </div>
+                                        
+                                        <div className="bg-red-900 bg-opacity-30 p-2.5 rounded-lg">
+                                            <p>⚠️ <strong className="text-red-400">Critical Rule:</strong></p>
+                                            <p className="text-xs font-semibold">Finding the right 4 words for a theme is NOT enough! They must be in the exact positions where shared words work for ALL their overlapping themes. The same 4 correct words in wrong positions won't work!</p>
+                                        </div>
+                                        
+                                        <div className="bg-green-900 bg-opacity-30 p-2.5 rounded-lg">
+                                            <p>💡 <strong className="text-green-400">Key Strategy:</strong></p>
+                                            <p className="text-xs">Words often have multiple meanings! Shared words must work for all their overlapping themes.</p>
+                                        </div>
+                                        
+                                        <div className="bg-blue-900 bg-opacity-30 p-2.5 rounded-lg">
+                                            <p>📖 <strong className="text-blue-400">Helpful Feature:</strong></p>
+                                            <p className="text-xs">Each word displays its definitions to help you understand how it fits multiple themes.</p>
+                                        </div>
+                                        
+                                        <div className="border-t border-slate-600 pt-2 mt-2">
+                                            <p className="text-xs text-slate-400">🎮 Drag and drop words to swap positions</p>
+                                            <p className="text-xs text-slate-400">🥊📚🎭 Theme icons appear when a quadrant is correctly solved</p>
+                                        </div>
+                                    </div>
+                                    </div>
+                                    
+                                    <div className="p-6 pt-3 pb-6 border-t border-slate-700 bg-slate-800 rounded-b-xl">
+                                        <label className="flex items-center text-xs text-slate-400 mb-3">
+                                            <input 
+                                                type="checkbox" 
+                                                className="mr-2"
+                                                onChange={(e) => {
+                                                    if (e.target.checked) {
+                                                        localStorage.setItem('connectionary_tutorial_seen', 'true');
+                                                    }
+                                                }}
+                                            />
+                                            Don't show this again
+                                        </label>
+                                        
+                                        <button 
+                                            onClick={() => {
+                                                setShowTutorial(false);
+                                            }} 
+                                            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-colors text-lg"
+                                        >
+                                            Let's Play!
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                );
+            }
+
+            // Game Screen
+            if (!grid.length) {
+                return <div className="min-h-screen flex items-center justify-center text-white">
+                    <div className="text-center">
+                        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mx-auto mb-4"></div>
+                        <p>Loading puzzle...</p>
+                    </div>
+                </div>;
+            }
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4 md:p-8">
+                    {/* Tutorial Modal */}
+                    {showTutorial && (
+                        <div className="modal">
+                            <div className="modal-content bg-slate-800 rounded-xl max-w-md mx-4 flex flex-col" style={{maxHeight: '85vh'}}>
+                                <div className="p-6 pb-2">
+                                    <h2 className="text-2xl font-bold text-white mb-3">How to Play Connectionary</h2>
+                                </div>
+                                <div className="px-6 overflow-y-auto flex-1" style={{maxHeight: 'calc(85vh - 160px)'}}>
+                                    <div className="space-y-2.5 text-slate-300 text-sm">
+                                    <p>🎯 <strong>Goal:</strong> Arrange 9 words so each corner quadrant shares a theme</p>
+                                    
+                                    <div className="bg-slate-700 p-2.5 rounded-lg">
+                                        <p className="text-xs text-slate-400 mb-2">📐 HOW QUADRANTS OVERLAP</p>
+                                        
+                                        {/* Mini Grid Visualization */}
+                                        <div className="relative mx-auto mb-2" style={{width: '150px', height: '150px'}}>
+                                            <div className="grid grid-cols-3 gap-1">
+                                                {[1,2,3,4,5,6,7,8,9].map((num) => (
+                                                    <div 
+                                                        key={num} 
+                                                        className={`${num === 5 ? 'bg-yellow-500' : 'bg-white'} 
+                                                                  rounded flex items-center justify-center border-2 
+                                                                  ${num === 5 ? 'border-yellow-600' : 'border-slate-400'}`}
+                                                        style={{width: '48px', height: '48px'}}
+                                                    >
+                                                        <span className={`${num === 5 ? 'text-black font-bold' : 'text-slate-600'} text-xs`}>
+                                                            {num === 5 ? 'ALL' : num}
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                            
+                                            {/* Quadrant outlines */}
+                                            <div className="absolute pointer-events-none" style={{top: '-2px', left: '-2px', width: '101px', height: '101px', border: '2px solid #3B82F6', borderRadius: '8px', opacity: 0.6}}/>
+                                            <div className="absolute pointer-events-none" style={{top: '-2px', right: '-2px', width: '101px', height: '101px', border: '2px solid #10B981', borderRadius: '8px', opacity: 0.6}}/>
+                                            <div className="absolute pointer-events-none" style={{bottom: '-2px', left: '-2px', width: '101px', height: '101px', border: '2px solid #8B5CF6', borderRadius: '8px', opacity: 0.6}}/>
+                                            <div className="absolute pointer-events-none" style={{bottom: '-2px', right: '-2px', width: '101px', height: '101px', border: '2px solid #F97316', borderRadius: '8px', opacity: 0.6}}/>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="bg-red-900 bg-opacity-30 p-2 rounded-lg">
+                                        <p className="text-xs"><strong className="text-red-400">⚠️ Critical:</strong> Finding the right 4 words isn't enough - they must be positioned so shared words work for ALL overlapping themes!</p>
+                                    </div>
+                                    
+                                    <div className="bg-blue-900 bg-opacity-30 p-2 rounded-lg">
+                                        <p className="text-xs"><strong className="text-blue-400">📖 Help:</strong> Each word shows its definitions to help you understand how it fits multiple themes.</p>
+                                    </div>
+                                    
+                                    <p>💡 <strong>Tip:</strong> Words often have multiple meanings</p>
+                                    <p>🥊📚🎭 <strong>Success:</strong> Theme icons appear when correct</p>
+                                </div>
+                                </div>
+                                <div className="p-6 pt-3 pb-6 border-t border-slate-700 bg-slate-800 rounded-b-xl">
+                                    <button 
+                                        onClick={() => setShowTutorial(false)} 
+                                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-lg transition-colors"
+                                    >
+                                        Got it! Let's Play
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="max-w-6xl mx-auto">
+                        {/* Header */}
+                        <div className="text-center mb-6">
+                            <button 
+                                onClick={backToGallery}
+                                className="absolute left-4 top-4 text-slate-400 hover:text-white transition-colors"
+                            >
+                                ← Back to Gallery
+                            </button>
+                            <h1 className="text-3xl md:text-4xl font-bold text-white mb-2">CONNECTIONARY</h1>
+                            <p className="text-slate-300 text-sm md:text-base">
+                                Puzzle {currentGameData.id} of {PUZZLES.length} • {currentGameData.title}
+                            </p>
+                        </div>
+                        
+                        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+                            {/* Left Panel */}
+                            <div className="lg:col-span-2">
+                                {/* Status Bar */}
+                                <div className="bg-slate-800 rounded-lg p-4 mb-4">
+                                    <h3 className="text-white font-bold text-lg mb-2">{currentGameData.title}</h3>
+                                    <p className="text-slate-300 text-sm mb-3">{currentGameData.description}</p>
+                                    <div className="grid grid-cols-3 gap-2 text-center">
+                                        <div>
+                                            <div className="text-2xl font-bold text-white">{moves}</div>
+                                            <div className="text-xs text-slate-400">Moves</div>
+                                        </div>
+                                        <div>
+                                            <div className="text-2xl font-bold text-white">{formatTime(timer)}</div>
+                                            <div className="text-xs text-slate-400">Time</div>
+                                        </div>
+                                        <div>
+                                            <div className="text-2xl font-bold text-white">{calculateScore()}</div>
+                                            <div className="text-xs text-slate-400">Score</div>
+                                        </div>
+                                    </div>
+                                    {/* Progress Bar */}
+                                    <div className="mt-3 bg-slate-700 rounded-full h-2 overflow-hidden">
+                                        <div 
+                                            className="progress-bar bg-gradient-to-r from-blue-500 to-green-500 h-full rounded-full"
+                                            style={{ width: `${(completedThemes.length / 4) * 100}%` }}
+                                        ></div>
+                                    </div>
+                                </div>
+
+                                {/* Themes */}
+                                <div className="space-y-3 mb-6">
+                                    <h3 className="text-white font-bold">The Four Themes:</h3>
+                                    {shuffledClues.map((quad, displayIdx) => {
+                                        const isCompleted = completedThemes.includes(quad.clue);
+                                        return (
+                                            <div 
+                                                key={displayIdx} 
+                                                data-theme={quad.clue}
+                                                className={`p-3 rounded-lg border-2 transition-all ${
+                                                    isCompleted ? 'border-green-400 bg-green-900 bg-opacity-30' : 'border-slate-600'
+                                                } ${
+                                                    quad.color === 'blue' ? 'bg-blue-900 bg-opacity-30' : 
+                                                    quad.color === 'green' ? 'bg-green-900 bg-opacity-30' : 
+                                                    quad.color === 'purple' ? 'bg-purple-900 bg-opacity-30' : 
+                                                    'bg-orange-900 bg-opacity-30'
+                                                }`}
+                                            >
+                                                <div className={`text-sm font-semibold transition-colors flex items-center gap-2 ${
+                                                    isCompleted ? 'text-green-400' : 'text-slate-300'
+                                                }`}>
+                                                    {isCompleted && '✓ '}
+                                                    {quad.icon && <span className="text-xl">{quad.icon}</span>}
+                                                    <span>{quad.clue}</span>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+
+                                {/* Hint Section */}
+                                {showHint && currentHint && (
+                                    <div className="mb-4 bg-yellow-900 bg-opacity-30 border-2 border-yellow-600 rounded-lg p-3">
+                                        <div className="text-yellow-300 text-sm">
+                                            <strong>💡 Hint:</strong> {currentHint}
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Controls */}
+                                <div className="space-y-3">
+                                    {!solved ? (
+                                        <>
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <button 
+                                                    onClick={() => {
+                                                        if (historyIndex > 0) {
+                                                            setGrid(history[historyIndex - 1]);
+                                                            setHistoryIndex(historyIndex - 1);
+                                                        }
+                                                    }}
+                                                    disabled={historyIndex <= 0 || solved}
+                                                    className="bg-slate-600 hover:bg-slate-700 disabled:bg-slate-800 disabled:opacity-50 text-white font-bold py-2 px-4 rounded-lg transition-colors text-sm"
+                                                >
+                                                    ↶ Undo
+                                                </button>
+                                                <button 
+                                                    onClick={() => {
+                                                        if (historyIndex < history.length - 1) {
+                                                            setGrid(history[historyIndex + 1]);
+                                                            setHistoryIndex(historyIndex + 1);
+                                                        }
+                                                    }}
+                                                    disabled={historyIndex >= history.length - 1 || solved}
+                                                    className="bg-slate-600 hover:bg-slate-700 disabled:bg-slate-800 disabled:opacity-50 text-white font-bold py-2 px-4 rounded-lg transition-colors text-sm"
+                                                >
+                                                    ↷ Redo
+                                                </button>
+                                            </div>
+                                            
+                                            {currentGameData.hints && currentGameData.hints.length > 0 && (
+                                                <button 
+                                                    onClick={getHint}
+                                                    disabled={solved || hintsUsed >= currentGameData.hints.length}
+                                                    className="w-full bg-yellow-600 hover:bg-yellow-700 disabled:bg-slate-800 disabled:opacity-50 text-white font-bold py-2 px-4 rounded-lg transition-colors"
+                                                >
+                                                    💡 Get Hint ({currentGameData.hints.length - hintsUsed} left)
+                                                </button>
+                                            )}
+                                            
+                                            <button 
+                                                onClick={solvePuzzle}
+                                                className="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg transition-colors"
+                                            >
+                                                ✨ Solve Puzzle
+                                            </button>
+                                            
+                                            <button 
+                                                onClick={initializeGame} 
+                                                className="w-full bg-slate-600 hover:bg-slate-700 text-white font-bold py-2 px-4 rounded-lg transition-colors"
+                                            >
+                                                🔄 Reset Puzzle
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <div className="bg-green-800 bg-opacity-50 rounded-lg p-4 text-center">
+                                                <h3 className="text-2xl font-bold text-green-400 mb-2">✓ Puzzle Complete!</h3>
+                                                <p className="text-white text-lg">Score: {calculateScore()} points</p>
+                                                {isSolutionShown && (
+                                                    <p className="text-yellow-300 text-sm mt-2">Solution shown</p>
+                                                )}
+                                            </div>
+                                            
+                                            {isSolutionShown && (
+                                                <button 
+                                                    onClick={rotateSolution}
+                                                    className="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg transition-colors"
+                                                >
+                                                    🔄 {hasRotated ? 'Rotate Again' : 'Rotate Solution'} (90°)
+                                                </button>
+                                            )}
+                                            
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <button 
+                                                    onClick={initializeGame} 
+                                                    className="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg transition-colors"
+                                                >
+                                                    Play Again
+                                                </button>
+                                                <button 
+                                                    onClick={nextPuzzle} 
+                                                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition-colors"
+                                                >
+                                                    Next Puzzle
+                                                </button>
+                                            </div>
+                                            <button 
+                                                onClick={backToGallery} 
+                                                className="w-full bg-slate-600 hover:bg-slate-700 text-white font-bold py-2 px-4 rounded-lg transition-colors"
+                                            >
+                                                Back to Gallery
+                                            </button>
+                                        </>
+                                    )}
+                                    
+                                    <button 
+                                        onClick={() => setShowTutorial(true)} 
+                                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition-colors"
+                                    >
+                                        📖 How to Play
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Game Grid */}
+                            <div className="lg:col-span-3">
+                                <div className="bg-white rounded-xl shadow-2xl p-6">
+                                    <div className="relative">
+                                        {/* Quadrant Completion Icons */}
+                                        {(() => {
+                                            const quadrantPositions = [
+                                                { positions: [0,1,3,4], style: { top: '33.33%', left: '33.33%', transform: 'translate(-50%, -50%)' } },      // top-left
+                                                { positions: [1,2,4,5], style: { top: '33.33%', left: '66.67%', transform: 'translate(-50%, -50%)' } },     // top-right
+                                                { positions: [3,4,6,7], style: { top: '66.67%', left: '33.33%', transform: 'translate(-50%, -50%)' } },   // bottom-left
+                                                { positions: [4,5,7,8], style: { top: '66.67%', left: '66.67%', transform: 'translate(-50%, -50%)' } }   // bottom-right
+                                            ];
+                                            
+                                            return quadrantPositions.map((quadrant, qIdx) => {
+                                                const quadrantWords = quadrant.positions.map(pos => grid[pos]);
+                                                
+                                                // Find if this quadrant is complete
+                                                let completedTheme = null;
+                                                for (const solution of currentGameData.solutions) {
+                                                    const solutionGrid = solution.flat();
+                                                    const solutionQuadrantWords = quadrant.positions.map(pos => solutionGrid[pos]);
+                                                    
+                                                    if (JSON.stringify(quadrantWords) === JSON.stringify(solutionQuadrantWords)) {
+                                                        // Find the matching theme
+                                                        completedTheme = currentGameData.quadrantClues.find(clue => 
+                                                            clue.words.every(w => quadrantWords.includes(w))
+                                                        );
+                                                        break;
+                                                    }
+                                                }
+                                                
+                                                if (completedTheme && completedTheme.icon) {
+                                                    return (
+                                                        <div 
+                                                            key={qIdx}
+                                                            className={`quadrant-icon ${completedThemes.includes(completedTheme.clue) ? 'active' : ''}`}
+                                                            style={quadrant.style}
+                                                            onClick={() => handleQuadrantIconClick(qIdx)}
+                                                            title={`Click to highlight ${completedTheme.clue}`}
+                                                        >
+                                                            {completedTheme.icon}
+                                                        </div>
+                                                    );
+                                                }
+                                                return null;
+                                            });
+                                        })()}
+                                        
+                                        <div className="grid grid-cols-3 gap-3 md:gap-4">
+                                        {grid.map((word, idx) => {
+                                            const isCenter = idx === 4;
+                                            const isSelected = selectedCell === idx;
+                                            
+                                            // Get position-based explanation
+                                            let explanationText = '';
+                                            if (currentGameData.explanations) {
+                                                const row = Math.floor(idx / 3);
+                                                const col = idx % 3;
+                                                
+                                                if (isCenter) {
+                                                    // Center word - show simplified multi-meaning
+                                                    explanationText = currentGameData.explanations[word];
+                                                } else {
+                                                    // For other words, determine which quadrants they belong to
+                                                    const quadrants = [];
+                                                    
+                                                    // Top-left quadrant (positions 0,1,3,4)
+                                                    if ((row === 0 && col === 0) || (row === 0 && col === 1) || 
+                                                        (row === 1 && col === 0) || (row === 1 && col === 1)) {
+                                                        const topLeftWords = [grid[0], grid[1], grid[3], grid[4]];
+                                                        currentGameData.quadrantClues.forEach(clue => {
+                                                            if (clue.words.includes(word) && 
+                                                                clue.words.every(w => topLeftWords.includes(w))) {
+                                                                quadrants.push(clue.clue);
+                                                            }
+                                                        });
+                                                    }
+                                                    
+                                                    // Top-right quadrant (positions 1,2,4,5)
+                                                    if ((row === 0 && col === 1) || (row === 0 && col === 2) || 
+                                                        (row === 1 && col === 1) || (row === 1 && col === 2)) {
+                                                        const topRightWords = [grid[1], grid[2], grid[4], grid[5]];
+                                                        currentGameData.quadrantClues.forEach(clue => {
+                                                            if (clue.words.includes(word) && 
+                                                                clue.words.every(w => topRightWords.includes(w))) {
+                                                                quadrants.push(clue.clue);
+                                                            }
+                                                        });
+                                                    }
+                                                    
+                                                    // Bottom-left quadrant (positions 3,4,6,7)
+                                                    if ((row === 1 && col === 0) || (row === 1 && col === 1) || 
+                                                        (row === 2 && col === 0) || (row === 2 && col === 1)) {
+                                                        const bottomLeftWords = [grid[3], grid[4], grid[6], grid[7]];
+                                                        currentGameData.quadrantClues.forEach(clue => {
+                                                            if (clue.words.includes(word) && 
+                                                                clue.words.every(w => bottomLeftWords.includes(w))) {
+                                                                quadrants.push(clue.clue);
+                                                            }
+                                                        });
+                                                    }
+                                                    
+                                                    // Bottom-right quadrant (positions 4,5,7,8)
+                                                    if ((row === 1 && col === 1) || (row === 1 && col === 2) || 
+                                                        (row === 2 && col === 1) || (row === 2 && col === 2)) {
+                                                        const bottomRightWords = [grid[4], grid[5], grid[7], grid[8]];
+                                                        currentGameData.quadrantClues.forEach(clue => {
+                                                            if (clue.words.includes(word) && 
+                                                                clue.words.every(w => bottomRightWords.includes(w))) {
+                                                                quadrants.push(clue.clue);
+                                                            }
+                                                        });
+                                                    }
+                                                    
+                                                    // Get the explanation for this word
+                                                    explanationText = currentGameData.explanations[word] || '';
+                                                }
+                                            }
+                                            
+                                            return (
+                                                <div 
+                                                    key={idx} 
+                                                    data-drop-index={idx} 
+                                                    onDragOver={!isCenter ? handleDragOver : undefined} 
+                                                    onDrop={!isCenter ? (e) => handleDrop(e, idx) : undefined} 
+                                                    onDragEnter={!isCenter ? handleDragEnter : undefined} 
+                                                    onDragLeave={!isCenter ? handleDragLeave : undefined}
+                                                    onClick={() => handleCellClick(idx)}
+                                                    className={`aspect-square rounded-lg border-4 flex items-center justify-center transition-all relative ${
+                                                        isCenter ? 'locked-cell border-amber-500' : 
+                                                        isSelected ? 'bg-blue-100 border-blue-500 transform scale-105' :
+                                                        solved ? 'bg-green-50 border-green-400' :
+                                                        'bg-slate-50 border-slate-400 hover:border-slate-500'
+                                                    } ${!isCenter && !solved ? 'cursor-pointer' : ''} ${getCellQuadrantClass(idx)}`}
+                                                >
+                                                    {isCenter && (
+                                                        <div className="absolute -top-2 -right-2 bg-amber-500 rounded-full p-1 z-10">
+                                                            <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                                                <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
+                                                            </svg>
+                                                        </div>
+                                                    )}
+                                                    <div 
+                                                        draggable={!isCenter && !solved} 
+                                                        onDragStart={!isCenter && !solved ? (e) => handleDragStart(e, word, idx) : undefined} 
+                                                        onDragEnd={handleDragEnd} 
+                                                        className={`text-center p-1 w-full h-full flex flex-col items-center justify-center ${
+                                                            !isCenter && !solved ? 'word-item' : ''
+                                                        }`}
+                                                    >
+                                                        <div className={`font-bold text-base md:text-lg ${
+                                                            isCenter ? 'text-amber-900' : 
+                                                            solved ? 'text-green-800' : 'text-slate-800'
+                                                        }`}>
+                                                            {word}
+                                                        </div>
+                                                        {explanationText && (
+                                                            <div className="text-[12px] text-slate-700 mt-1 px-1 leading-snug font-normal">
+                                                                {explanationText.split(' / ').map((part, i) => (
+                                                                    <div key={i}>{part}</div>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                    </div>
+                                    
+                                    <div className="mt-6 pt-6 border-t">
+                                        <div className="text-center text-sm text-slate-600">
+                                            <p className="font-semibold mb-2">
+                                                {solved ? '🎉 Puzzle solved! Click quadrant icons to highlight each theme.' : 'Arrange words by clicking or dragging'}
+                                            </p>
+                                            {!solved && (
+                                                <p className="text-xs">
+                                                    Use number keys 1-9 for quick selection • Press H for hints
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<ConnectionaryGame />, document.getElementById('root'));
+    </script>
+</body>
+</html>
